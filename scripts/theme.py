@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,re,sys
 root=Path(__file__).resolve().parents[1]
-tokens=json.loads((root/'design/tokens.json').read_text())
+tokens=json.loads((root/'design/tokens.json').read_text(encoding='utf-8'))
 def write(name,content):
     p=root/name
     if '--check' in sys.argv:
@@ -24,7 +24,7 @@ public static class ThemeColors
 }
 ''')
 for desktop in ['Admin','StudentShell']:
-    write(f'src/{desktop}.Windows/ThemeManager.cs',(root/'design/ThemeManager.cs').read_text().replace('ROLE_NAME',desktop))
+    write(f'src/{desktop}.Windows/ThemeManager.cs',(root/'design/ThemeManager.cs').read_text(encoding='utf-8').replace('ROLE_NAME',desktop))
 css='/* Generated from design/tokens.json */\n'
 for index,selector in enumerate([':root',':root.dark']):
     css+=selector+'{'+''.join(f'--cg-{k}:{v[index]};' for k,v in tokens.items())+'}\n'
@@ -34,7 +34,7 @@ css+='''@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:no
 '''
 for name in ['Admin.Windows/Studio/studio.css','StudentShell.Windows/TestAssets/question.css']:
     f=root/'src'/name
-    base=f.read_text().split('/* Generated from design/tokens.json */')[0].rstrip()+'\n'
+    base=f.read_text(encoding='utf-8').split('/* Generated from design/tokens.json */')[0].rstrip()+'\n'
     if 'studio' in name:
         mapping={'bg':'background','paper':'surface','faint':'surface-raised','line':'border','ink':'text-primary','muted':'muted','accent':'accent','soft':'accent-soft','green':'success','mint':'success-soft','error':'danger','bad':'danger-soft'}
         extra=':root,:root.dark{'+''.join(f'--{k}:var(--cg-{v});' for k,v in mapping.items())+'}\n'
