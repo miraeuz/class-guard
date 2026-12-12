@@ -1,44 +1,32 @@
 #Requires -RunAsAdministrator
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='KeyFile')]
 param(
- [string]$ClassroomKeyFile,
- [string[]]$StudentUsers,
+ [Parameter(Mandatory=$true,ParameterSetName='Inno')][string]$SetupFile,
+ [Parameter(Mandatory=$true,ParameterSetName='KeyFile')][string]$ClassroomKeyFile,
+ [Parameter(Mandatory=$true,ParameterSetName='KeyFile')][string[]]$StudentUsers,
  [string]$PackagePath=(Join-Path $PSScriptRoot '..\artifacts'),
- [switch]$RotateKey,
- # Used by ClassroomGuard-Setup.exe: classroom password, teacher password and student accounts.
- [string]$SetupFile
+ [SecureString]$RecoveryPassword,
+ [SecureString]$RecoveryRepeat,
+ [switch]$RotateKey
 )
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot 'setup-common.ps1')
-$fromSetup=[bool]$SetupFile
-# Any terminating error: show it, record it for Setup.exe, exit non-zero.
-trap { Write-Host $_.Exception.Message -ForegroundColor Red; Write-SetupError ($_.Exception.Message); if($fromSetup){try{Stop-Transcript|Out-Null}catch{}}; exit 1 }
-$teacherPassword=$null
-if($fromSetup){
- try{Remove-Item (Join-Path $env:ProgramData 'ClassroomGuard-setup-error.txt') -ErrorAction SilentlyContinue}catch{}
- Start-Transcript -Path (Join-Path $env:ProgramData 'ClassroomGuard-setup.log') -Force|Out-Null
- $answers=Read-SetupAnswers $SetupFile
- $key=Get-ClassroomKeyFromPassword $answers.ClassroomPassword
- if($answers.TeacherPassword.Length -lt 8){throw 'Teacher password must contain at least 8 characters.'}
- $teacherPassword=$answers.TeacherPassword
- $StudentUsers=$answers.StudentUsers
- $RotateKey=$true
- # Create missing student accounts as standard users without a password (Setup is Veyon-style: no prep work).
- foreach($name in $StudentUsers){
-  if(!(Get-LocalUser -Name $name -ErrorAction SilentlyContinue)){
-   New-LocalUser -Name $name -NoPassword -AccountNeverExpires -Description 'ClassroomGuard student account'|Out-Null
-   Set-LocalUser -Name $name -PasswordNeverExpires $true
-   Write-Host "Created standard student account: $name"
-  }
-  try{Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $name -ErrorAction Stop}catch [Microsoft.PowerShell.Commands.MemberExistsException]{}
- }
-}else{
- if(!$ClassroomKeyFile -or !$StudentUsers){throw 'Use -ClassroomKeyFile and -StudentUsers (or run ClassroomGuard-Setup.exe).'}
- $key=(Get-Content -LiteralPath $ClassroomKeyFile -Raw).Trim()
-}
 $installDir=Join-Path $env:ProgramFiles 'ClassroomGuard'
 $dataDir=Join-Path $env:ProgramData 'ClassroomGuard'
 function Native([string]$Command,[string[]]$Arguments){ & $Command @Arguments; if($LASTEXITCODE -ne 0){throw "$Command failed: $LASTEXITCODE"} }
+$fromSetup = $PSCmdlet.ParameterSetName -eq 'Inno'
+if ($fromSetup) {
+ . (Join-Path $PSScriptRoot 'setup-common.ps1')
+ $answers = Read-SetupAnswers $SetupFile
+ $key = Get-ClassroomKeyFromPassword $answers.ClassroomPassword
+ $StudentUsers = $answers.StudentUsers
+ if ($answers.TeacherPassword.Length -lt 12 -or $answers.TeacherPassword.Length -gt 256) {
+  throw 'The recovery password must contain 12 to 256 characters.'
+ }
+ $RecoveryPassword = ConvertTo-SecureString $answers.TeacherPassword -AsPlainText -Force
+ $RecoveryRepeat = $RecoveryPassword.Copy()
+} else {
+ $key = (Get-Content -LiteralPath $ClassroomKeyFile -Raw).Trim()
+}
 if([Convert]::FromBase64String($key).Length -ne 32){throw 'A 32-byte classroom key is required.'}
 foreach($pair in @(@('Agent','ClassroomGuard.Agent.exe'),@('StudentShell','ClassroomGuard.StudentShell.exe'),@('Ctl','cgctl.exe'))){
  if(!(Test-Path -LiteralPath (Join-Path (Join-Path $PackagePath $pair[0]) $pair[1]))){throw 'Build first: scripts\build.ps1. Incomplete deployment package.'}
@@ -54,7 +42,14 @@ function Get-AdministratorSids {
 }
 $adminMembers=Get-AdministratorSids
 $sids=@($StudentUsers|ForEach-Object{
- $user=Get-LocalUser -Name $_
+ $user=Get-LocalUser -Name $_ -ErrorAction SilentlyContinue
+ if ($null -eq $user -and $fromSetup) {
+  $user=New-LocalUser -Name $_ -NoPassword -AccountNeverExpires -Description 'ClassroomGuard student account'
+  if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object { $_.SID.Value -eq $user.SID.Value })) {
+   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
+  }
+ }
+ if ($null -eq $user) { throw "Student account does not exist: $_" }
  if(!$user.Enabled){throw "Student account disabled: $_"}
  if($adminMembers -contains $user.SID.Value){throw "Student account must not be an administrator: $_"}
  $user.SID.Value
@@ -64,8 +59,22 @@ $legacy='HKLM:\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers'
 if((Get-ItemProperty -Path $legacy -Name '__ClassroomGuard' -ErrorAction SilentlyContinue)){
  throw 'Legacy SRP is armed. Restore the original Windows policy before installing v2. No safe original policy can be inferred.'
 }
+# Ask before changing service state. Keep prior user-defined recovery credentials.
+. (Join-Path $PSScriptRoot 'emergency-password.ps1')
+$emergencyPath=Join-Path $dataDir 'emergency-password.json'
+$newRecovery=$null
+if(!(Test-Path -LiteralPath $emergencyPath)){
+ $first=if ($null -ne $RecoveryPassword){ $RecoveryPassword }else{ Read-Host 'Set a new emergency recovery password (12-256 characters)' -AsSecureString }
+ $repeat=if ($null -ne $RecoveryRepeat){ $RecoveryRepeat }else{ Read-Host 'Repeat emergency recovery password' -AsSecureString }
+ try {
+  $plain=[System.Net.NetworkCredential]::new('', $first).Password
+  $second=[System.Net.NetworkCredential]::new('', $repeat).Password
+  if($plain.Length -lt 12 -or $plain.Length -gt 256 -or [string]::IsNullOrWhiteSpace($plain) -or $plain -cne $second){throw 'Invalid length or passwords do not match. Installation stopped.'}
+  $newRecovery=New-EmergencyRecord $plain
+ } finally { $plain=$null; $second=$null; $first.Dispose(); $repeat.Dispose() }
+}else{Read-EmergencyRecord $emergencyPath|Out-Null}
 $existing=Get-Service ClassroomGuardAgent -ErrorAction SilentlyContinue
-if((Test-Path (Join-Path $dataDir 'classroom.key')) -and ((Get-Content (Join-Path $dataDir 'classroom.key') -Raw).Trim() -ne $key) -and !$RotateKey){throw 'Key differs. Use -RotateKey after updating the teacher console intentionally.'}
+if((Test-Path (Join-Path $dataDir 'classroom.key')) -and ((Get-Content (Join-Path $dataDir 'classroom.key') -Raw).Trim() -cne $key) -and !$RotateKey){throw 'Key differs. Use -RotateKey after updating the teacher console intentionally.'}
 if($existing){Stop-Service ClassroomGuardAgent -Force;$existing.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))}
 New-Item -ItemType Directory -Force -Path $installDir,$dataDir|Out-Null
 # Secret/state directory: remove inherited AND explicit student-readable grants.
@@ -97,39 +106,40 @@ Get-ChildItem -LiteralPath $installDir -Recurse -Force|ForEach-Object {
  foreach($rule in @($acl.Access|Where-Object{!$_.IsInherited})){$acl.RemoveAccessRuleSpecific($rule)}
  Set-Acl -LiteralPath $_.FullName -AclObject $acl
 }
-Get-Process -Name 'ClassroomGuard.StudentShell' -ErrorAction SilentlyContinue|Stop-Process -Force
 foreach($project in @('Agent','StudentShell','Ctl')){
  $dest=Join-Path $installDir $project
  New-Item -ItemType Directory -Force -Path $dest|Out-Null
  Copy-Item -Path (Join-Path (Join-Path $PackagePath $project) '*') -Destination $dest -Recurse -Force
 }
-# Preserve an existing emergency credential on upgrade; initialize only a new install.
-. (Join-Path $PSScriptRoot 'emergency-password.ps1')
-$emergencyPath=Join-Path $dataDir 'emergency-password.json'
-if($teacherPassword){
- # Setup: the teacher password also opens emergency removal on this PC. No public default.
- Save-EmergencyRecord $emergencyPath (New-EmergencyRecord $teacherPassword)
-}elseif(!(Test-Path -LiteralPath $emergencyPath)){
- Save-EmergencyRecord $emergencyPath (New-EmergencyRecord '123mirae321')
-}else{Read-EmergencyRecord $emergencyPath|Out-Null}
+if(!(Test-Path -LiteralPath $emergencyPath)){
+ if($null -eq $newRecovery){throw 'Recovery file changed during installation.'}
+ Save-EmergencyRecord $emergencyPath $newRecovery
+}
 Protect-Item $emergencyPath
 $recoveryDir=Join-Path $installDir 'Recovery'
 New-Item -ItemType Directory -Force -Path $recoveryDir|Out-Null
-foreach($scriptName in @('emergency-uninstall.ps1','emergency-password.ps1','uninstall.ps1','setup-common.ps1')){
+foreach($scriptName in @('emergency-uninstall.ps1','emergency-password.ps1','uninstall.ps1')){
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot $scriptName) -Destination $recoveryDir -Force
 }
 [IO.File]::WriteAllText((Join-Path $dataDir 'classroom.key'),$key)
-if($teacherPassword){
- # Same format as CredentialStore (PBKDF2-SHA256, 100,000 iterations, 16-byte salt, 32-byte hash).
- $salt=New-Object byte[] 16;$rng=[Security.Cryptography.RandomNumberGenerator]::Create();try{$rng.GetBytes($salt)}finally{$rng.Dispose()}
- $kdf=[Security.Cryptography.Rfc2898DeriveBytes]::new($teacherPassword,$salt,100000,[Security.Cryptography.HashAlgorithmName]::SHA256)
- try{$hash=[Convert]::ToBase64String($kdf.GetBytes(32))}finally{$kdf.Dispose()}
- $users=@{Users=@{teacher=@{Salt=[Convert]::ToBase64String($salt);Hash=$hash;MustChange=$false}}}
- [IO.File]::WriteAllText((Join-Path $dataDir 'users.json'),($users|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
- Remove-Item -LiteralPath (Join-Path $dataDir 'bootstrap.txt') -ErrorAction SilentlyContinue
- $teacherPassword=$null
+# Enrollment creates a local teacher credential only for a new installation.
+# Keep the existing users and recovery password during an in-place upgrade.
+$usersFile = Join-Path $dataDir 'users.json'
+if ($fromSetup -and !(Test-Path -LiteralPath $usersFile)) {
+ $salt = New-Object byte[] 16
+ $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+ try { $rng.GetBytes($salt) } finally { $rng.Dispose() }
+ $kdf = [Security.Cryptography.Rfc2898DeriveBytes]::new($answers.TeacherPassword, $salt, 100000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+ try { $hash = [Convert]::ToBase64String($kdf.GetBytes(32)) } finally { $kdf.Dispose() }
+ $store = @{Users=@{teacher=@{Salt=[Convert]::ToBase64String($salt);Hash=$hash;MustChange=$false}}}
+ $tempFile = Join-Path $dataDir ([Guid]::NewGuid().ToString('N') + '.tmp')
+ try {
+  [IO.File]::WriteAllText($tempFile, ($store | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+  [IO.File]::Move($tempFile,$usersFile)
+ } finally { if ([IO.File]::Exists($tempFile)) { [IO.File]::Delete($tempFile) } }
 }
-$configPath=Join-Path $dataDir 'agent.json'
+$answers = $null
+$configPath=Join-Path $dataDir 'agent.json' 
 $config=@{EnableSrpEnforcement=$false;StudentUserSids=$sids;CommandPort=8787;AnnouncePort=8788;TelegramBotToken='';TelegramChatId=''}
 if(Test-Path $configPath){
  $old=Get-Content $configPath -Raw|ConvertFrom-Json
@@ -144,7 +154,7 @@ else{Native 'sc.exe' @('create','ClassroomGuardAgent','binPath=',$quoted,'start=
 Native 'sc.exe' @('failure','ClassroomGuardAgent','reset=','86400','actions=','restart/5000/restart/10000/restart/30000')
 Native 'sc.exe' @('failureflag','ClassroomGuardAgent','1')
 Get-NetFirewallRule -Name 'ClassroomGuard-Agent' -ErrorAction SilentlyContinue|Remove-NetFirewallRule
-New-NetFirewallRule -Name 'ClassroomGuard-Agent' -DisplayName 'ClassroomGuard Agent TLS' -Direction Inbound -Program $exe -Protocol TCP -LocalPort $config.CommandPort -RemoteAddress LocalSubnet -Profile Any -Action Allow|Out-Null
+New-NetFirewallRule -Name 'ClassroomGuard-Agent' -DisplayName 'ClassroomGuard Agent TLS' -Direction Inbound -Program $exe -Protocol TCP -LocalPort $config.CommandPort -RemoteAddress LocalSubnet -Profile Private,Domain -Action Allow|Out-Null
 $action=New-ScheduledTaskAction -Execute (Join-Path $installDir 'StudentShell\ClassroomGuard.StudentShell.exe')
 $trigger=New-ScheduledTaskTrigger -AtLogOn
 $principal=New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
@@ -156,14 +166,9 @@ Start-Sleep -Seconds 2
 & (Join-Path $installDir 'Ctl\cgctl.exe') status
 if($LASTEXITCODE -ne 0){throw 'Agent health endpoint failed. Files and recovery backups retained. Inspect the Windows event log.'}
 Write-Host "Installed. Inspect status control health before using the lab."
-if($fromSetup){
- Write-Host 'Teacher password set by Setup (also used for emergency removal). The teacher console finds this PC automatically.'
- try{Stop-Transcript|Out-Null}catch{}
- exit 0
-}
 Write-Host "Bootstrap credential: $dataDir\bootstrap.txt"
 Write-Host "Change it: & '$installDir\Ctl\cgctl.exe' passwd teacher"
-Write-Host 'The teacher console trusts this PC automatically when both use the same classroom key.'
+Write-Host "Copy $dataDir\device-enrollment.json securely to the teacher PC and enroll its certificate."
 Write-Host 'Configure Telegram on each Agent if needed, then restart the service.'
 
-Write-Host 'Emergency removal: StudentShell Settings. Default emergency password: 123mirae321. Change it before student use.'
+Write-Host 'Emergency removal: StudentShell Settings. Change any previous default recovery password before student use.'

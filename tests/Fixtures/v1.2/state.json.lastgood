@@ -1,0 +1,41 @@
+{
+  "Version": 0,
+  "PolicyId": "sample-baseline",
+  "SiteMode": 0,
+  "Sites": [],
+  "InstallBlocking": true,
+  "DownloadBlocking": true,
+  "AppAllowListEnabled": false,
+  "AllowedApps": [],
+  "Library": [],
+  "Tests": [
+    {
+      "Id": "sample12",
+      "Title": "NAMUNA \u00B7 Sanoq",
+      "ClassName": "DEMO",
+      "Subject": "Informatika",
+      "TimeLimitMinutes": 0,
+      "SingleAttempt": true,
+      "ShowReviewAfterFinish": false,
+      "Questions": [
+        {
+          "Text": "NAMUNA \u00B7 2 \u002B 3",
+          "TextHtml": "",
+          "Code": "",
+          "Language": "",
+          "Latex": "",
+          "Topic": "",
+          "Difficulty": "",
+          "Explanation": "",
+          "Options": [
+            "4",
+            "5"
+          ],
+          "CorrectIndex": 1
+        }
+      ]
+    }
+  ],
+  "StudentModeActive": true,
+  "Overrides": {}
+}

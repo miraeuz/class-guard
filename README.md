@@ -1,54 +1,71 @@
-# Easy setup (Oson o‘rnatish)
+# ClassroomGuard
 
-Download **ClassroomGuard-Setup.exe** from [Releases](https://github.com/miraeuz/class-guard/releases/latest) and run it on every computer:
+ClassroomGuard helps a teacher manage classroom computers, prepare questions, run assessments and collect results on the teacher PC. Muhammadiev Jahongirxon created the application. The interface starts in Uzbek and also supports Russian and English.
 
-- **Teacher computer** — choose *Teacher computer*, enter the classroom password. Opens the teacher console.
-- **Student computer** — choose *Student computer*, enter the **same** classroom password, a teacher password for that PC, and the student account name (created automatically).
+**Development snapshot · 1.3.0-alpha.0 · Stage 0.** The Windows apps are the existing 1.2 WPF/WebView2 programs built against the extracted libraries. The Linux console, student window and service can start independently. Both Linux windows show *Tasdiqlanmagan* (Unverified). Classroom pairing and restrictions on Linux are pending.
 
-No key files, certificates or scripts to copy: computers with the same classroom password find and trust each other. Remove it from *Settings → Apps*.
+## Install and run
 
-Silent install: `ClassroomGuard-Setup.exe /VERYSILENT /TYPE=student /CLASSPASS="..." /TEACHERPASS="..." /STUDENTUSER="student"` (teacher: `/TYPE=teacher /CLASSPASS="..."`).
+For an existing 1.2 Windows installation, use the original Windows 10/11 x64 installer and choose O‘qituvchi (Teacher) or O‘quvchi (Student). Set up the teacher first. Use a standard Windows account on the student PC and follow the existing enrollment procedure. The teacher console and student shell need WebView2 Runtime. The student role needs administrator-assisted service setup. The archived [Uzbek installation guide](docs/legacy-1.2/BOSHLASH.md) applies to **1.2**. This source snapshot has no release installer. The role-selecting Windows and Linux installers are scheduled for Stage 5.
 
-# To‘garak update — 14 October 2026
+For a development build, install the .NET 8 SDK and use these commands from the repository root. The first restore needs NuGet access.
 
-Start with **[TOGARAK.md](TOGARAK.md)** for the new 70-topic learning section, teacher exam imports and emergency removal. The emergency default is `123mirae321`; Windows administrator approval is also required. This is source, not a ready-made installer.
+```sh
+dotnet restore ClassroomGuard.sln
+dotnet build ClassroomGuard.sln -c Release --no-restore
+dotnet run -c Release --no-build --project tests/ClassroomGuard.Tests
+dotnet run -c Release --no-build --project tests/Migration.Tests
+dotnet run -c Release --no-build --project tests/Desktop.Tests
+```
 
-# ClassroomGuard — repaired full source project
+On a Windows desktop with WebView2, run the teacher console from PowerShell.
 
-This package replaces the reviewed prototype with a buildable .NET 8 Windows solution, security and reliability repairs, service-owned test attempts, an updated student UI, and deployment/recovery scripts.
+```powershell
+dotnet run -c Release --no-build --project src/Admin.Windows
+```
 
-**Start with [DEPLOY.md](DEPLOY.md).** The ZIP is the complete source project. Run `scripts\build.ps1` on Windows with the .NET 8 SDK to create self-contained Windows deployment folders. Source ZIPs do not themselves install the application.
+On Linux with a graphical session, run each desktop separately. The agent check exits after startup and shutdown.
 
-## What changed
+```sh
+dotnet run -c Release --no-build --project src/Admin.Linux
+dotnet run -c Release --no-build --project src/StudentShell.Linux
+dotnet run -c Release --no-build --project src/Agent.Linux -- --check
+```
 
-- Teacher password changes require the current password, including first-time enrollment. Bootstrap text is removed after a successful change.
-- Student IPC uses a bounded protocol, explicit Windows permissions and a SYSTEM-owned-pipe check. Privileged local recovery requires an elevated Windows account.
-- Agent secrets are restricted to SYSTEM/Administrators. Privileged binaries install under protected Program Files paths.
-- Teacher Admin verifies an explicitly enrolled certificate for every device before sending authentication or commands. UDP announcements are untrusted discovery hints.
-- Teacher access is temporary: up to 30 minutes, and reset on restart or the tracked session ending/changing. It is not persisted as the baseline.
-- Baseline policies have authoritative IDs, semantic validation, durable Admin storage, last-known-good recovery, and automatic reconnect reconciliation.
-- Control failures are returned in health status; the service supervises enforcement and is configured for restart after failure.
-- Browser-policy changes retain durable prior values and restore only owned values. Removal stops on recovery failures instead of deleting recovery data.
-- Process filtering is scoped to configured standard student accounts. Name rules require a protected installation location; substring matching is removed. System/teacher processes are not indiscriminately killed.
-- Installer hash approvals are shared with the application filter. Termination happens before hashing a previously unapproved file. Approval is for the exact file hash, not arbitrary installer children.
-- Test answer keys remain in the protected Agent. Attempts, answers, deadlines, scores and notification state are stored by the service and bound to the Windows account SID.
-- Static student pages support Uzbek, Russian and English with a saved language choice. Readability, selected navigation, keyboard-operable cards, scrollable forms and test resume behavior were improved.
-- A regression executable covers policy validation, credentials, state recovery, assessment scoring/deadlines, synchronization, framing and real TLS certificate rejection.
+For the complete test sequence including Chromium and the Windows publish script, see [Stage 0 verification](docs/STAGE-0.md). GitHub Actions builds the entire solution on both platforms when pushed. Open **Actions → Stage 0 build and test** to review each runner.
 
-## Deliberate limits
+## Repository
 
-This version is **a managed classroom desktop, not a kiosk, application sandbox, antivirus, or tamper-proof exam platform**. Hosts filtering blocks exact configured hostnames, not every network route. WMI process filtering reacts after execution and cannot prevent every script, download, install or portable program. Windows tools remain available; those tools can perform actions without a separately blocked executable. Students must use standard Windows accounts, never local administrator accounts.
+| Directory | Responsibility |
+| --- | --- |
+| src/Core | Portable .NET 8 contracts, models, validation, command protocol, pinned TLS, controller logic and storage |
+| src/Reports | Portable SQLite archive, archived snapshots, PDF writer and bundled report fonts |
+| src/Platform.Windows | Device identity, protected local IPC and Windows policy integration |
+| src/Admin.Windows, src/StudentShell.Windows, src/Agent.Windows, src/Ctl.Windows | Existing teacher desktop, student desktop, Windows service and recovery CLI |
+| src/Admin.Linux, src/StudentShell.Linux, src/Desktop.Linux | Separate role entry points and shared Avalonia windows |
+| src/Agent.Linux | systemd-aware service host and startup self-check |
+| installer/windows, installer/linux | Existing Windows setup recipe and Linux readiness service unit |
+| tests, scripts | Regression, migration, UI suites and build entry points |
+| docs/legacy-1.2 | Historical 1.2 documents, screenshots and test logs in their original wording |
 
-The previous registry-based SRP implementation is disabled. Setting `EnableSrpEnforcement=true` reports an error rather than changing SRP. Existing legacy ClassroomGuard SRP markers block installation/removal until an administrator restores a known-good original policy. Unknown historical settings are never guessed.
+The integration branch retains the GitHub history of miraeuz/class-guard. The Windows installer job builds installer/windows/ClassroomGuard.iss with the current Windows binaries and exercises both roles on a hosted Windows runner. When that job passes, its artifact contains ClassroomGuard-Setup.exe. Source and installer builds on this branch are development builds.
 
-The UI can be hidden/terminated without removing the service. A dedicated kiosk experience is outside this release. The service can recover, but runtime WMI filtering is absent during a service outage. No claim of uninterrupted protection before service startup is made.
+The existing Inno setup accepts a classroom password. The 1.2 setup accepts a classroom key file. The upgraded agent can supply its certificate proof to existing teacher consoles. The new console requires a teacher-confirmed device pin before issuing commands.
 
-Attempts are associated with the Windows account, not an individually authenticated student identity. Shared Windows accounts share attempt ownership. Offline PDF metadata does not copy the PDF; deploy assets or a suitable read-only share separately. No PDF binaries are distributed with the sample data.
+## Status and privacy
 
-Telegram delivery uses a durable retry queue and includes a result ID. Telegram has no idempotency key here: a crash after acceptance but before recording delivery may produce a duplicate message. Service diagnostic messages may remain English or Uzbek even when static student navigation is translated; the teacher console uses Uzbek/English operational terminology.
+| Scope | Stage 0 status |
+| --- | --- |
+| Windows | Existing exam editing, attempts, SQLite archive, PDF and pinned command transport have automated coverage. Live WPF, service enrollment and real classroom delivery still need device verification. |
+| Linux X11 | Avalonia teacher/student windows and agent readiness host. Native X11 smoke runs are configured in CI. Classroom operations are unsupported. |
+| Linux Wayland | Same readiness code. Native compositor integration is unverified. Classroom operations are unsupported. |
 
-## Verification
+The teacher enrolls a Windows agent using its certificate pin. The 1.2 protocol authenticates commands with a classroom-wide shared key. Individual teacher certificates, agent-enforced teacher roles and time-limited restriction recovery remain open safety work. Linux readiness code opens no command listener. Any future screen viewing requires a disclosed school policy and a visible student indicator. See the [security model](SECURITY.md), [feature support matrix](docs/SUPPORT.md) and [architecture decision](docs/adr/0001-platform-boundaries.md).
 
-See `docs/VALIDATION.md` for the exact executed checks and limits, `docs/AUDIT_ACTIONS.md` for every original finding, and `docs/WINDOWS_ACCEPTANCE.md` for checks still needed on Windows.
+The existing result directory on the Windows teacher PC is `%LOCALAPPDATA%\ClassroomGuard\result`. A unique suffix on each dated PDF prevents two results from overwriting one another. The archive stores the history and original report snapshot.
 
-Do not confuse a successful cross-build with tested Windows behavior. This package was not installed on a Windows desktop during this work.
+[Preview images and screenshot placeholders](docs/screenshots/README.md) · [Examples](examples/README.md) · [Change log](CHANGELOG.md) · [Rights](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Practice results
+
+The public practice pages display scores locally. Use the print control to save the result as a PDF. Desktop exam submission uses the existing authenticated teacher channel, SQLite archive and dated reports.

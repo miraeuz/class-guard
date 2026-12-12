@@ -1,0 +1,20 @@
+PASS night mode on
+PASS theme preserved on reload
+PASS live draft preserved on day switch
+PASS day fields and actions 6.55
+PASS night fields and actions 6.55
+PASS selected answer 11.41
+PASS answer preserved on two theme changes
+PASS preview fits 390
+PASS preview fits 768
+PASS preview fits 1280
+PASS night import dialog 6.60
+PASS dialog closes
+PASS student receives host theme
+PASS student dialog 6.60
+PASS night student options 11.76
+PASS practice selection preserved
+PASS day student options 14.40
+PASS practice result contrast 10.44
+PASS runtime and CSP errors: 
+ALL 19 NIGHT CHECKS PASSED

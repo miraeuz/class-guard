@@ -1,0 +1,24 @@
+  Determining projects to restore...
+  Restored ClassroomGuard/src/ClassroomGuard.Core/ClassroomGuard.Core.csproj (in 357 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.Admin/ClassroomGuard.Admin.csproj (in 357 ms).
+  ClassroomGuard.Core -> ClassroomGuard/src/ClassroomGuard.Core/bin/Release/net8.0-windows/ClassroomGuard.Core.dll
+  ClassroomGuard.Admin -> ClassroomGuard/src/ClassroomGuard.Admin/bin/Release/net8.0-windows/win-x64/ClassroomGuard.Admin.dll
+  ClassroomGuard.Admin -> ClassroomGuard/artifacts/Admin/
+  Determining projects to restore...
+  Restored ClassroomGuard/src/ClassroomGuard.Core/ClassroomGuard.Core.csproj (in 357 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.StudentShell/ClassroomGuard.StudentShell.csproj (in 354 ms).
+  ClassroomGuard.Core -> ClassroomGuard/src/ClassroomGuard.Core/bin/Release/net8.0-windows/ClassroomGuard.Core.dll
+  ClassroomGuard.StudentShell -> ClassroomGuard/src/ClassroomGuard.StudentShell/bin/Release/net8.0-windows/win-x64/ClassroomGuard.StudentShell.dll
+  ClassroomGuard.StudentShell -> ClassroomGuard/artifacts/StudentShell/
+  Determining projects to restore...
+  Restored ClassroomGuard/src/ClassroomGuard.Agent/ClassroomGuard.Agent.csproj (in 477 ms).
+  1 of 2 projects are up-to-date for restore.
+  ClassroomGuard.Core -> ClassroomGuard/src/ClassroomGuard.Core/bin/Release/net8.0-windows/ClassroomGuard.Core.dll
+  ClassroomGuard.Agent -> ClassroomGuard/src/ClassroomGuard.Agent/bin/Release/net8.0-windows/win-x64/ClassroomGuard.Agent.dll
+  ClassroomGuard.Agent -> ClassroomGuard/artifacts/Agent/
+  Determining projects to restore...
+  Restored ClassroomGuard/src/ClassroomGuard.Ctl/ClassroomGuard.Ctl.csproj (in 378 ms).
+  1 of 2 projects are up-to-date for restore.
+  ClassroomGuard.Core -> ClassroomGuard/src/ClassroomGuard.Core/bin/Release/net8.0-windows/ClassroomGuard.Core.dll
+  ClassroomGuard.Ctl -> ClassroomGuard/src/ClassroomGuard.Ctl/bin/Release/net8.0-windows/win-x64/cgctl.dll
+  ClassroomGuard.Ctl -> ClassroomGuard/artifacts/Ctl/

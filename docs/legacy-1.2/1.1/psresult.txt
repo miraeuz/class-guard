@@ -1,0 +1,10 @@
+PASS ./verify-release.ps1
+PASS ./uninstall.ps1
+PASS ./sign-release.ps1
+PASS ./repair-device-identity.ps1
+PASS ./publish-master.ps1
+PASS ./install.ps1
+PASS ./install-admin-firewall.ps1
+PASS ./emergency-uninstall.ps1
+PASS ./emergency-password.ps1
+PASS ./build.ps1

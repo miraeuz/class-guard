@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Desktop.Linux/ClassroomGuard.Desktop.Linux.csproj" />
+    <ProjectReference Include="../Core/ClassroomGuard.Core.csproj" />
+  </ItemGroup>
+</Project>

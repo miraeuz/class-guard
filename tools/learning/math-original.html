@@ -778,35 +778,7 @@ function finishExam(auto){
   buildResult(r);
   show('result');
 
-  const payload = {
-    name: exam.name || '',
-    surname: exam.sur || '',
-    group: exam.group || '',
-    correct: correct,
-    wrong: wrong,
-    skip: skip,
-    time: timeFormatted,
-    wrongQuestions: wrongDetails.join(' || '),
-    details: allDetails.join(' || '),
-    device: navigator.userAgent.substring(0, 80)
-  };
 
-  const formData = new FormData();
-  for (let key in payload) {
-    formData.append(key, payload[key]);
-  }
-
-  fetch('https://script.google.com/macros/s/AKfycbxjgC415jKzU6yXT8DlZlBKEQrzVEFumdBgXsB0NDmwCKWD0dmk1J42koZKcElI6QEV/exec', {
-    method: 'POST',
-    body: formData
-  }).catch(function(){});
-
-  fetch('https://script.google.com/macros/s/AKfycbxjgC415jKzU6yXT8DlZlBKEQrzVEFumdBgXsB0NDmwCKWD0dmk1J42koZKcElI6QEV/exec', {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify(payload)
-  }).catch(function(){});
 }
 
 function bahoInfo(pct){
