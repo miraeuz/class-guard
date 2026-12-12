@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     {
         UiStrings.Apply(ClassroomGuard.Core.I18n.Loc.Current);
         InitializeComponent();
-        ThemeManager.Load();ThemeButton.Content=ThemeManager.Dark?"☀":"☾";
+        ThemeButton.Content=ThemeManager.Dark?"☾":"☀";
         MachineNameText.Text = $"· {MachineIdentity.Name}";
         ShowPage(PageStarter, animate: false);
 
@@ -122,7 +122,7 @@ public partial class MainWindow : Window
 
     private void OnToggleTheme(object sender,RoutedEventArgs e)
     {
-        try { ThemeManager.Toggle();ThemeButton.Content=ThemeManager.Dark?"☀":"☾";SendRichQuestion();ApplyLearningTheme(); }
+        try { ThemeManager.Choose(ThemeButton,()=>{ThemeButton.Content=ThemeManager.Dark?"☾":"☀";SendRichQuestion();ApplyLearningTheme();}); }
         catch(Exception ex) { MessageBox.Show("Ko‘rinish saqlanmadi: "+ex.Message); }
     }
 

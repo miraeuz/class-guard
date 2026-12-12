@@ -96,6 +96,32 @@ public sealed class DesktopApp : Application
         };
         close.Click += (_, _) => window.Close();
         panel.Children.Add(close);
+        var picker=new ComboBox { ItemsSource=new[]{T("Tizim","Система","System"),T("Kun","Светлая","Light"),T("Tun","Тёмная","Dark")},MinHeight=44,MinWidth=140 };
+        AutomationProperties.SetName(picker,T("Ko‘rinish","Тема","Appearance"));
+        var themePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassroomGuard",role+"-theme.txt");
+        int saved=0;
+        try { if(File.Exists(themePath))int.TryParse(File.ReadAllText(themePath),out saved); }catch(IOException){}
+        void ApplyTheme()
+        {
+            window.RequestedThemeVariant=picker.SelectedIndex switch{1=>ThemeVariant.Light,2=>ThemeVariant.Dark,_=>ThemeVariant.Default};
+            var dark=window.ActualThemeVariant==ThemeVariant.Dark;
+            IBrush Brush(string key)
+            {
+                var pair=ClassroomGuard.Core.ThemeColors.Colors[key];
+                return new SolidColorBrush(Color.Parse(dark?pair.Dark:pair.Light));
+            }
+            window.Background=Brush("BgApp");window.Foreground=Brush("Text");state.Foreground=Brush("Warning");
+            heading.Foreground=Brush("AccentText");
+        }
+        picker.SelectedIndex=Math.Clamp(saved,0,2);
+        picker.SelectionChanged+=(_,_)=>{
+            ApplyTheme();
+            try {Directory.CreateDirectory(Path.GetDirectoryName(themePath)!);File.WriteAllText(themePath,picker.SelectedIndex.ToString());}
+            catch(Exception ex){state.Text=ex.Message;}
+        };
+        panel.Children.Insert(0,picker);
+        window.ActualThemeVariantChanged+=(_,_)=>ApplyTheme();
+        ApplyTheme();
         window.Content = new ScrollViewer { Content = panel };
         return window;
     }

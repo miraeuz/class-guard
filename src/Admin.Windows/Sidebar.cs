@@ -6,7 +6,7 @@ public partial class MainWindow
     private bool _sidebarCollapsed;
     private void UpdateThemeButton()
     {
-        ThemeButton.Content=ThemeManager.Dark?(_sidebarCollapsed?"☀":"☀ Kun"):(_sidebarCollapsed?"☾":"☾ Tun");
+        ThemeButton.Content=_sidebarCollapsed?(ThemeManager.Dark?"☾":"☀"):"Ko‘rinish · "+ThemeManager.Label;
         ThemeButton.Padding=new Thickness(_sidebarCollapsed?6:10,9,_sidebarCollapsed?6:10,9);
     }
     private void OnToggleAdminSidebar(object sender,RoutedEventArgs e)

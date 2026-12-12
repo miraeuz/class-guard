@@ -41,7 +41,7 @@ public partial class MainWindow
     }
     private void OnToggleTheme(object sender,RoutedEventArgs e)
     {
-        try { ThemeManager.Toggle();if(_studioReady)PostStudio(new {kind="theme",dark=ThemeManager.Dark});UpdateThemeButton();_renderKey="";RefreshMachines(); }
+        try { ThemeManager.Choose(ThemeButton,()=>{if(_studioReady)PostStudio(new {kind="theme",dark=ThemeManager.Dark});UpdateThemeButton();_renderKey="";RefreshMachines(); }); }
         catch(Exception ex){DashStatus.Text="Ko‘rinish saqlanmadi: "+ex.Message;}
     }
     private void OnMachineAreaResize(object sender,SizeChangedEventArgs e){if(IsLoaded && Math.Abs(e.NewSize.Width-e.PreviousSize.Width)>1)RefreshMachines();}

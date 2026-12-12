@@ -22,6 +22,7 @@ public partial class MainWindow
         var folder=Path.Combine(AppContext.BaseDirectory,"TestAssets");
         if(!File.Exists(Path.Combine(folder,"index.html")))throw new FileNotFoundException("TestAssets missing");
         var env=await CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassroomGuard","TestsWebView"));
+        QuestionRichView.DefaultBackgroundColor=ThemeManager.WebSurface();
         await QuestionRichView.EnsureCoreWebView2Async(env);
         var web=QuestionRichView.CoreWebView2;
         web.SetVirtualHostNameToFolderMapping("tests.mirae.local",folder,CoreWebView2HostResourceAccessKind.DenyCors);

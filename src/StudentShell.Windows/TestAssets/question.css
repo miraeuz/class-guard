@@ -3,3 +3,11 @@
 :root.dark{color:#f3f2fa;background:#1c2033;color-scheme:dark}.dark #meta{color:#c8acff}.dark #math-error{color:#ffa5b3}
 
 .dark #math,.dark th,.dark blockquote,.dark #prompt code{background:#29243e}.dark th,.dark td{border-color:#58627c}
+/* Generated from design/tokens.json */
+:root{--cg-background:#F4F6FA;--cg-surface:#FFFFFF;--cg-surface-raised:#F8FAFD;--cg-border:#D9DFE8;--cg-control-border:#7A8494;--cg-text-primary:#182133;--cg-text-secondary:#435169;--cg-muted:#55657B;--cg-accent:#5042B5;--cg-accent-fill:#5142B5;--cg-accent-hover:#423499;--cg-accent-soft:#ECEAFB;--cg-hover:#E9EDF5;--cg-success:#07644D;--cg-success-soft:#DCF5EB;--cg-warning:#804605;--cg-warning-soft:#FFF2D9;--cg-danger:#AC2443;--cg-danger-soft:#FFE7EC;--cg-info:#1958A0;--cg-header:#232846;--cg-header-text:#F4F6FB;--cg-header-muted:#D9DDEF;--cg-on-accent:#FAFAFF;}
+:root.dark{--cg-background:#0F1115;--cg-surface:#171A20;--cg-surface-raised:#20242C;--cg-border:#39404B;--cg-control-border:#747F90;--cg-text-primary:#EDF0F6;--cg-text-secondary:#CBD2DE;--cg-muted:#ABB7C9;--cg-accent:#BDB2FC;--cg-accent-fill:#5C50B2;--cg-accent-hover:#50439B;--cg-accent-soft:#302C48;--cg-hover:#2C313B;--cg-success:#7FD8BA;--cg-success-soft:#153A32;--cg-warning:#F6C479;--cg-warning-soft:#40321F;--cg-danger:#F7A4B4;--cg-danger-soft:#422830;--cg-info:#9DC8FC;--cg-header:#212536;--cg-header-text:#EFF2F8;--cg-header-muted:#CDD4E4;--cg-on-accent:#F6F5FE;}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+:focus-visible{outline:3px solid var(--cg-accent);outline-offset:2px}
+@media(forced-colors:active){button,input,select,textarea{border:1px solid ButtonText}}
+:root,:root.dark{color:var(--cg-text-primary);background:var(--cg-surface)}
+#meta,.dark #meta{color:var(--cg-accent)}

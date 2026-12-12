@@ -1,50 +1,73 @@
+// Shared WPF adapter. Regenerate the two copies with python scripts/theme.py.
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using Microsoft.Win32;
+using ClassroomGuard.Core;
 namespace ClassroomGuard.Admin;
 internal static class ThemeManager
 {
-    public static bool Dark { get; private set; }
-    private static string FilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassroomGuard","Admin-theme.txt");
-    private static readonly Dictionary<string,(string Light,string Dark)> Colors=new()
+    public static string Mode {get;private set;}="system";
+    public static bool Dark {get;private set;}
+    private static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassroomGuard","Admin-theme.txt");
+    public static string Label => Mode switch { "light"=>"Kun", "dark"=>"Tun", _=>"Tizim" };
+    public static void Load()
     {
-        ["AccentText"]=("#5B32C6","#CEBBFF"),
-        ["BgApp"]=("#F5F3FC","#10121E"),
-        ["BgSidebar"]=("#FFFFFF","#171A2A"),
-        ["BgCard"]=("#FFFFFF","#1C2033"),
-        ["BgInput"]=("#FAF9FE","#252A40"),
-        ["BgHover"]=("#EEF2FF","#30364F"),
-        ["BgNavActive"]=("#EEE7FF","#352957"),
-        ["Border"]=("#E5DFF2","#414962"),
-        ["BorderFocus"]=("#7C3AED","#B39AFF"),
-        ["Text"]=("#211A38","#F3F2FA"),
-        ["TextSecondary"]=("#514763","#D1CEE1"),
-        ["TextMuted"]=("#645974","#B0ACC5"),
-        ["Accent"]=("#5B32C6","#6740CC"),
-        ["AccentHover"]=("#5427BD","#5934B2"),
-        ["AccentSoft"]=("#EEE7FF","#352957"),
-        ["Success"]=("#086648","#68E0BA"),
-        ["SuccessSoft"]=("#D1FAE5","#163E39"),
-        ["Warning"]=("#884D04","#FFD080"),
-        ["WarningSoft"]=("#FEF3C7","#493922"),
-        ["Danger"]=("#B42340","#FFA5B3"),
-        ["DangerSoft"]=("#FEE2E2","#492A38"),
-        ["HeaderBg"]=("#26194A","#26194A"),
-        ["HeaderText"]=("#F1F5F9","#F1F5F9"),
-        ["HeaderTextMuted"]=("#D6C8EE","#D6C8EE"),
-        ["TassleAccent"]=("#38BDF8","#38BDF8")
-    };
-    public static void Load() { try { Dark=File.ReadAllText(FilePath).Trim()=="dark"; } catch { Dark=false; } Apply(); }
-    public static void Toggle() { Dark=!Dark;Apply();Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);File.WriteAllText(FilePath,Dark?"dark":"light"); }
-    private static void Apply()
+        try { Mode=File.ReadAllText(PathName).Trim() switch { "dark"=>"dark","light"=>"light",_=>"system" }; }
+        catch(IOException){Mode="system";}
+        catch(UnauthorizedAccessException){Mode="system";}
+        Apply();
+    }
+    public static void Toggle()
     {
-        foreach (var (key,pair) in Colors)
+        Mode=Mode switch { "system"=>Dark?"light":"dark", "dark"=>SystemDark()?"system":"light", _=>SystemDark()?"dark":"system" };
+        Apply();
+        Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);
+        File.WriteAllText(PathName,Mode);
+    }
+    public static void Choose(System.Windows.Controls.Button source,Action changed)
+    {
+        var menu=new System.Windows.Controls.ContextMenu{PlacementTarget=source};
+        menu.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty,"BgCard");
+        menu.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty,"Text");
+        foreach(var option in new[]{("system","Tizim"),("light","Kun"),("dark","Tun")})
         {
-            var color=(Color)ColorConverter.ConvertFromString(Dark ? pair.Dark : pair.Light);
-            var resources=Application.Current.Resources;
-            if (resources[key] is SolidColorBrush brush && !brush.IsFrozen) brush.Color=color;
+            var item=new System.Windows.Controls.MenuItem { Header=option.Item2,IsCheckable=true,IsChecked=Mode==option.Item1,MinHeight=44 };
+            item.Click+=(_,_)=>{
+                Mode=option.Item1;Apply();changed();
+                try{Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);File.WriteAllText(PathName,Mode);}
+                catch(Exception ex){MessageBox.Show("Ko‘rinish saqlanmadi. "+ex.Message);}
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen=true;
+    }
+    private static bool SystemDark()
+    {
+        try { return (int?)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1)==0; }
+        catch { return false; }
+    }
+    public static void Apply()
+    {
+        Dark=SystemParameters.HighContrast ? SystemColors.WindowColor.R<128 : Mode=="dark" || (Mode=="system" && SystemDark());
+        var resources=Application.Current.Resources;
+        foreach(var (key,pair) in ThemeColors.Colors)
+        {
+            var color=SystemParameters.HighContrast ? key switch
+            {
+                "Accent" or "AccentHover" or "HeaderBg" => SystemColors.HighlightColor,
+                "OnAccent" or "HeaderText" or "HeaderTextMuted" => SystemColors.HighlightTextColor,
+                "BgApp" or "BgCard" or "BgInput" or "BgSidebar" or "BgHover" or "BgNavActive" or "AccentSoft" or "SuccessSoft" or "WarningSoft" or "DangerSoft" or "TeacherTint" or "StudentTint" => SystemColors.WindowColor,
+                _=>SystemColors.WindowTextColor
+            } : (Color)ColorConverter.ConvertFromString(Dark?pair.Dark:pair.Light);
+            if(resources[key] is SolidColorBrush current && !current.IsFrozen)current.Color=color;
             else resources[key]=new SolidColorBrush(color);
         }
-        Application.Current.Resources["HeroGradient"]=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(Dark?"#302747":"#EEE5FF"),(Color)ColorConverter.ConvertFromString(Dark?"#193737":"#E0F5F5"),45);
+        resources["HeroGradient"]=resources["BgCard"];
+    }
+    public static System.Drawing.Color WebSurface()
+    {
+        var color=((SolidColorBrush)Application.Current.Resources["BgCard"]).Color;
+        return System.Drawing.Color.FromArgb(255,color.R,color.G,color.B);
     }
 }

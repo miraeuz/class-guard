@@ -49,6 +49,7 @@ jobs:
         with:
           name: classroom-sample-screens
           path: ui-checks/
+      - run: python scripts/theme.py --check
       - run: python tests/night/native.py
       - run: npm ci --ignore-scripts
       - if: runner.os == 'Linux'

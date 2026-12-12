@@ -70,6 +70,7 @@ public partial class MainWindow
             var folder=Path.Combine(AppContext.BaseDirectory,"Studio");
             if(!File.Exists(Path.Combine(folder,"index.html")))throw new IOException("Studio papkasi topilmadi.");
             var env=await CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(ExamRoot,"StudioWeb"));
+            StudioWeb.DefaultBackgroundColor=ThemeManager.WebSurface();
             await StudioWeb.EnsureCoreWebView2Async(env);
             var web=StudioWeb.CoreWebView2;
             web.SetVirtualHostNameToFolderMapping("studio.mirae.local",folder,CoreWebView2HostResourceAccessKind.DenyCors);

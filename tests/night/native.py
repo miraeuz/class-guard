@@ -13,14 +13,18 @@ checks=[]
 for role in ('Admin','StudentShell'):
     root=base/('src/'+role+'.Windows')
     def read(name):return (root/name).read_text(encoding='utf-8')
-    palette={k:(day,night) for k,day,night in re.findall(r'\["(\w+)"\]=\("(#\w+)","(#\w+)"\)',read('ThemeManager.cs'))}
+    palette={k:(day,night) for k,day,night in re.findall(r'\["(\w+)"\]=\("(#\w+)","(#\w+)"\)',(base/'src/Core/ThemeColors.cs').read_text())}
+    for t in (0,1):
+        for bg in ('BgApp','BgCard','BgInput'):
+            r=ratio(palette['ControlBorder'][t],palette[bg][t])
+            assert r>=3,(role,t,'ControlBorder',bg,r)
     palette['White']=('#FFFFFF',)*2
     app=read('App.xaml')
     for xml in ('App.xaml','MainWindow.xaml'):ET.parse(root/xml)
     assert 'Foreground="{DynamicResource Text}"' in read('MainWindow.xaml').splitlines()[0]
     assert 'Property="Background" Value="White"' not in app
     pairs=[(a,b) for a in ('Text','TextSecondary','TextMuted','AccentText') for b in ('BgApp','BgCard','BgInput')]
-    pairs += [('HeaderText','HeaderBg'),('HeaderTextMuted','HeaderBg'),('White','Accent'),('White','AccentHover'),('AccentText','AccentSoft'),('Text','AccentSoft'),('Success','SuccessSoft'),('Danger','DangerSoft')]
+    pairs += [('HeaderText','HeaderBg'),('HeaderTextMuted','HeaderBg'),('White','Accent'),('White','AccentHover'),('OnAccent','Accent'),('OnAccent','AccentHover'),('AccentText','AccentSoft'),('Text','AccentSoft'),('Success','SuccessSoft'),('Danger','DangerSoft')]
     if role=='Admin':
         pairs += [('Warning','WarningSoft'),('AccentText','BgNavActive'),('TextSecondary','BgSidebar')]
         assert 'kind="theme"' in read('Dashboard.cs')
