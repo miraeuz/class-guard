@@ -1,0 +1,11 @@
+PASS installer/StudentWizard.ps1
+PASS scripts/build.ps1
+PASS scripts/emergency-password.ps1
+PASS scripts/emergency-uninstall.ps1
+PASS scripts/install-admin-firewall.ps1
+PASS scripts/install.ps1
+PASS scripts/publish-master.ps1
+PASS scripts/repair-device-identity.ps1
+PASS scripts/sign-release.ps1
+PASS scripts/uninstall.ps1
+PASS scripts/verify-release.ps1

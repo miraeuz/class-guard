@@ -1,0 +1,17 @@
+  Determining projects to restore...
+  Restored ClassroomGuard/src/ClassroomGuard.StudentShell/ClassroomGuard.StudentShell.csproj (in 397 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.Agent/ClassroomGuard.Agent.csproj (in 397 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.Admin/ClassroomGuard.Admin.csproj (in 397 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.Ctl/ClassroomGuard.Ctl.csproj (in 397 ms).
+  Restored ClassroomGuard/src/ClassroomGuard.Core/ClassroomGuard.Core.csproj (in 397 ms).
+  ClassroomGuard.Core -> ClassroomGuard/src/ClassroomGuard.Core/bin/Release/net8.0-windows/ClassroomGuard.Core.dll
+  ClassroomGuard.Agent -> ClassroomGuard/src/ClassroomGuard.Agent/bin/Release/net8.0-windows/ClassroomGuard.Agent.dll
+  ClassroomGuard.Ctl -> ClassroomGuard/src/ClassroomGuard.Ctl/bin/Release/net8.0-windows/cgctl.dll
+  ClassroomGuard.Admin -> ClassroomGuard/src/ClassroomGuard.Admin/bin/Release/net8.0-windows/ClassroomGuard.Admin.dll
+  ClassroomGuard.StudentShell -> ClassroomGuard/src/ClassroomGuard.StudentShell/bin/Release/net8.0-windows/ClassroomGuard.StudentShell.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:13.31

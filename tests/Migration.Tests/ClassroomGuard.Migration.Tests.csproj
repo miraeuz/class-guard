@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/ClassroomGuard.Core.csproj" />
+    <ProjectReference Include="../../src/Reports/ClassroomGuard.Reports.csproj" />
+    <Content Include="../Fixtures/v1.2/**/*" Link="v1.2/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

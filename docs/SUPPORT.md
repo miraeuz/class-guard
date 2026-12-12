@@ -1,0 +1,25 @@
+# Stage 0 support matrix
+
+**Full** means the stated, narrowly scoped operation has passed its functional check. **Partial** means an implementation exists with a missing layer or a missing native acceptance test. **Unsupported** means no usable operator path in this snapshot. These are build capabilities. Mark an individual device **Unverified** until it returns fresh, authenticated evidence. A successful compile or policy save alone cannot prove device enforcement.
+
+| Capability at this revision | Windows 10/11 x64 | Linux X11 | Linux Wayland |
+| --- | --- | --- | --- |
+| Shared archive, dated PDF and version 1.2 data reads | Partial · portable suite passes on Linux, Windows execution pending | Full · storage and PDF APIs tested locally, no desktop entry point for reports | Full · same tested APIs, independent of compositor |
+| Start teacher console and student shell | Partial · WPF/WebView2 builds, live Windows launch pending | Partial · both Avalonia windows exercised headlessly, native X11 CI launch pending | Partial · readiness windows built, compositor/XWayland launch unverified |
+| Agent startup | Partial · Windows service builds, service-manager check pending | Partial · startup/shutdown passes, systemd boot unverified | Partial · same service independent of desktop |
+| Pairing, discovery, authenticated command receipt | Partial · pinned TLS and shared-key checks exercised on loopback, physical LAN unverified | Unsupported · no Linux listener or pairing UI | Unsupported · no Linux listener or pairing UI |
+| Library, question creation/import, assigned tests, grading, PDF delivery to teacher | Partial · editor/import, grading and archival covered by automation, real two-PC receipt pending | Unsupported · no Linux assessment UI or delivery path | Unsupported · no Linux assessment UI or delivery path |
+| Class list, targeting and per-device health | Partial · existing dashboard and freshness checks, scope freezing and receipts pending | Unsupported · no classroom connection | Unsupported · no classroom connection |
+| Screen cover, help, lesson events | Partial · legacy shell and commands, physical display and recovery unverified | Unsupported · no active shell command endpoint | Unsupported · no active shell command endpoint |
+| Focus on one signed app with helpers and verified unlock | Partial · legacy application filtering exists, safe handling of unsaved work, supervised relaunch and expiring ownership pending | Unsupported · no process control adapter | Unsupported · no process control or compositor adapter |
+| Exam website allowlist, policy layers and verified restore | Unsupported · existing site blacklist and assessments do not enforce layered default-deny | Unsupported · no browser or network policy adapter | Unsupported · no browser or network policy adapter |
+| Timed exams, pause, extra time, restore and export | Partial · legacy assessment timing, pause/resume and PDF exist, individual extensions and verified device restore pending | Unsupported · no exam client | Unsupported · no exam client |
+| Open Link to selected students with browser options, conflict checks and receipts | Unsupported · no dedicated command in the 1.2 wire protocol | Unsupported · no dispatch or launch path | Unsupported · no dispatch or launch path |
+| Classroom-wide announcement and student replies | Partial · lesson help and acknowledgement exist, full messaging workflow pending | Unsupported · no messaging endpoint | Unsupported · no messaging endpoint |
+| Teacher/admin/read-only enforcement, actor-signed audit, temporary-session journal | Unsupported · existing shared credential and activity journal cannot provide these guarantees | Unsupported · no controller authorization or restriction execution | Unsupported · same service boundary |
+| Room layouts, full attendance, saved actions, scheduled lessons, update management | Unsupported · full workflows pending | Unsupported · readiness host only | Unsupported · readiness host only |
+| Live thumbnail streaming and consent-indicated remote control | Unsupported · no verified viewing/control path | Unsupported · no capture or input integration | Unsupported · no portal capture or input integration |
+| Unified Teacher/Student installation | Partial · prior NSIS flow retained, upgrade and uninstall unverified for this snapshot | Unsupported · preview unit only, role installer pending | Unsupported · same packaging status |
+| Native system/light/dark, keyboard and accessibility acceptance | Partial · 1.2 theme checks cover selected colors and embedded pages, native acceptance pending | Partial · headless light/dark window tests, physical scaling and screen reader unverified | Partial · same headless checks, native theme detection and screen reader unverified |
+
+The X11 column cannot establish Wayland compatibility. Run separate tests on an X11 session and a Wayland session, record whether XWayland is present and identify the actual backend before changing a status. On every OS, physical recovery after controller loss and reboot requires a disposable managed device.

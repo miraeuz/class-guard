@@ -1,0 +1,28 @@
+PASS no default correct option
+PASS student preview
+PASS test creation
+PASS draft survives reload
+PASS bad CSV row identified
+PASS quoted CSV, newline and comma imported
+PASS existing rich JSON file imported
+PASS TSV appended
+PASS search empty
+PASS class filter
+PASS duplicate
+PASS delete only requested test
+PASS HTML displayed literally
+PASS assignment uses selected test ID
+PASS bank width 390
+PASS editor width 390
+PASS bank width 535
+PASS editor width 535
+PASS bank width 880
+PASS editor width 880
+PASS bank width 1230
+PASS editor width 1230
+PASS filtered result average
+PASS opens report by id
+PASS incomplete report displays a dash
+PASS no runtime errors 
+PASS no external requests
+ALL 27 STUDIO CHECKS PASSED

@@ -1,0 +1,25 @@
+name: Bug report
+description: Report an unexpected result using synthetic data.
+title: "[Bug] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Version, operating system and role
+      description: Include the desktop session on Linux, UI language and selected theme.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use an empty room or synthetic records. Report security and privacy concerns privately.
+    validations:
+      required: true
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: Expected and observed results
+      description: Include the student-visible state and whether the device recovered.
+    validations:
+      required: true

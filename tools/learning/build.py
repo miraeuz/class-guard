@@ -25,22 +25,6 @@ original=original.replace('if (exam.answers[qid]) return;','if (!exam || exam.fi
 original=original.replace('function finishExam(auto){\n  clearInterval(timerInt);','function finishExam(auto){\n  if(!exam || exam.finished)return;\n  exam.finished=true;\n  el("finish-modal").classList.remove("show"); closePalette();\n  clearInterval(timerInt);')
 original=original.replace('const used = Math.round((Date.now() - exam.startTime) / 1000);','const used = Math.min(TIME_SECONDS,Math.max(0,Math.round((Date.now() - exam.startTime) / 1000)));')
 original=original.replace("applyFilter('all');","document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==='all'));\n  applyFilter('all');")
-start=original.index('  const formData = new FormData();')
-end=original.index('\n}\n\nfunction bahoInfo',start)
-original=original[:start]+'''  // Explicit user action replaces the previous two automatic POSTs.
-  const oldSend=el('send-math-result'); if(oldSend)oldSend.remove();
-  const send=document.createElement('button');send.id='send-math-result';send.className='btn btn-ghost';
-  send.textContent='Natijani markazga yuborish';
-  send.onclick=async()=>{
-    if(!confirm('Ism, familiya, guruh va javoblar markazning Google Apps Script manziliga yuboriladi. Davom etasizmi?'))return;
-    send.disabled=true;send.textContent='Yuborilmoqda…';
-    const formData=new FormData();for(const [key,value] of Object.entries(payload))formData.append(key,value);
-    try{const response=await fetch('https://script.google.com/macros/s/AKfycbxjgC415jKzU6yXT8DlZlBKEQrzVEFumdBgXsB0NDmwCKWD0dmk1J42koZKcElI6QEV/exec',{method:'POST',body:formData});
-      send.textContent=response.ok?'Server so‘rovni qabul qildi; yozuvni ustoz tekshiradi.':'Server xatosi. Yozuvni ustoz tekshirsin.';
-    }catch{send.textContent='Yetib borgani noma’lum. Takror yuborishdan oldin ustoz tekshirsin.';}
-  };
-  el('print-btn').parentElement.appendChild(send);
-''' +original[end:]
 original=original.replace("if(!screens.exam.classList.contains('active'))return;","if(!screens.exam.classList.contains('active') || document.getElementById('math-app').hidden || el('finish-modal').classList.contains('show'))return;")
 original=original.replace('10 ta savol · 30 daqiqa.','10 ta savol · 30 daqiqa. Mashq rejimi: har tanlovdan keyin izoh ko‘rsatiladi; javob qayta tanlanmaydi.')
 original=original.replace('<title>Mirae · DTM Majburiy Matematika — Ifodalarni shakl almashtirish</title>','<title>Mirae · To‘garak va matematika</title>')
@@ -48,7 +32,7 @@ original=original.replace('<title>Mirae · DTM Majburiy Matematika — Ifodalarn
 original=original.replace('<body>','<body>\n'+(source/'club.html').read_text()+'\n<div id="math-app" hidden>')
 original=original.replace('</body>','</div>\n<style>'+(source/'club.css').read_text()+'</style>\n<script id="curriculum" type="application/json">'+json.dumps(data,ensure_ascii=False).replace('<','\\u003c')+'</script>\n<script>'+(source/'club.js').read_text()+'</script>\n</body>')
 original=original.replace('<html lang="uz">','<html lang="uz">')
-output=root/'src/ClassroomGuard.StudentShell/Learning/index.html'
+output=root/'src/StudentShell.Windows/Learning/index.html'
 output.write_text(original)
 (root/'Mirae-Togarak.html').write_text(original)
 print('Built',len(data['lessons']),'lessons,',sum(len(l['questions']) for l in data['lessons']),'questions;',len(original),'characters')
