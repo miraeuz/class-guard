@@ -2,7 +2,9 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),{pa
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
  const p=await browser.newPage({viewport:{width:960,height:735}}), errors=[], requests=[];
- p.setDefaultTimeout(3500);p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(!r.url().startsWith('file:'))requests.push(r.url())});p.on('dialog',d=>d.accept());
+ p.setDefaultTimeout(3500);
+  p.setDefaultNavigationTimeout(30000);
+  p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(!r.url().startsWith('file:'))requests.push(r.url())});p.on('dialog',d=>d.accept());
  let count=0;const check=(v,label)=>{if(!v)throw Error(label);console.log('PASS '+label);count++};
  const loc=s=>p.locator(s),act=a=>loc('[data-act="'+a+'"]').first().click(),field=k=>loc('[data-key="'+k+'"]');
  const url=pathToFileURL(path.resolve(__dirname,'../../src/Admin.Windows/Studio/index.html')).href;

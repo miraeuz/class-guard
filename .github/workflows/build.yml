@@ -32,7 +32,16 @@ jobs:
       - run: python tests/night/native.py
       - run: npm ci --ignore-scripts
       - if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        name: Use the runner's Chrome and prepare X11 smoke tests
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version
+          echo "CHROMIUM_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth
+          fi
       - if: runner.os == 'Windows'
         run: npx playwright install chromium
       - run: npm test

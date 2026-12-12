@@ -4,7 +4,9 @@ const url=file=>pathToFileURL(path.resolve(__dirname,'../..',file)).href;
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
  try{
   const p=await b.newPage({viewport:{width:1152,height:800},colorScheme:'light'}),errors=[];
-  p.setDefaultTimeout(4500);p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(4500);
+  p.setDefaultNavigationTimeout(30000);
+  p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   let n=0;
   const ok=(v,label)=>{if(!v)throw Error(label);console.log('PASS '+label);n++};

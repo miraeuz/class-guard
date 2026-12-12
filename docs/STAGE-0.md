@@ -26,7 +26,7 @@ Retain the existing source-control history by importing on a normal branch of th
 | 1.2 storage compatibility | 12 passed. Reading preserved the fixture bytes. A missing PDF regenerated and a new result appended without replacing prior history. |
 | Avalonia role windows | Four headless checks passed across teacher/student × light/dark. Each opened with the selected theme, laid out a Close control at least 44 × 44 logical pixels and closed via that control. |
 | Linux agent | Production entry point started, validated Core policy and shut down with exit code 0. |
-| Embedded browser suites | 171 passed in Chromium (27 editor, 19 rich content, 106 learning, 19 theme). Local execution used Chromium 131.0.6778.0; CI installs Playwright's matched browser. |
+| Embedded browser suites | 171 passed in Chromium (27 editor, 19 rich content, 106 learning, 19 theme). Local execution used Chromium 131.0.6778.0; Windows CI installs Playwright’s matched browser. Ubuntu CI uses the runner’s Chrome. |
 | Native theme sources | 94 foreground/background pairs passed, minimum 5.28:1 within this set. Wizard markup and selected native templates parsed. |
 | Packaging and source checks | The 10 PowerShell scripts and student setup wizard parsed. NSIS 3.11 compiled the preserved recipe with four synthetic payload directories. A filename/content scan found no private keys or common token patterns in the delivered sources. |
 
@@ -48,7 +48,7 @@ npx playwright install chromium
 npm test
 ```
 
-On clean Linux CI runners use `npx playwright install --with-deps chromium` to install the browser's OS libraries. On Linux systems with only the python3 command use `python3 tests/night/native.py`. The tested Linux shortcut is `bash scripts/build.sh`. It builds the solution with one MSBuild worker and runs all three .NET suites. This also works on hosts that restrict build-worker sockets. The Windows build/publish shortcut is `.\scripts\build.ps1` in PowerShell. It also produces the four self-contained Windows publish directories beneath artifacts.
+On Linux, point `CHROMIUM_EXECUTABLE` to an installed Chrome or Chromium binary when the pinned Playwright installer lacks support for the host distribution. On Linux systems with only the python3 command use `python3 tests/night/native.py`. The tested Linux shortcut is `bash scripts/build.sh`. It builds the solution with one MSBuild worker and runs all three .NET suites. This also works on hosts that restrict build-worker sockets. The Windows build/publish shortcut is `.\scripts\build.ps1` in PowerShell. It also produces the four self-contained Windows publish directories beneath artifacts.
 
 Run the existing Windows teacher UI on a Windows desktop with WebView2 Runtime:
 
