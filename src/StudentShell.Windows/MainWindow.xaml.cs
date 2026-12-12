@@ -60,6 +60,7 @@ public partial class MainWindow : Window
             if(resp.Ok && resp.Health is not null)
             {
                 UpdateNotices(resp.Health);
+                await ReceiveResources(resp.Health,resp.State);
                 ApplyScreenLock(resp.Health.ScreenLocked);
                 if(resp.Health.ScreenLocked && !string.IsNullOrEmpty(resp.Health.ScreenLockToken))
                     await AgentPipeClient.SendAsync(new ControlRequest { Action=ControlAction.ReportScreenCover,ScreenLockToken=resp.Health.ScreenLockToken,ScreenCovered=_lockWindows.Count>0 && _lockWindows.All(w=>w.CoverageReady),MonitorCount=_lockWindows.Count },timeoutMs:1500);

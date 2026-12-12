@@ -1,3 +1,4 @@
+using ClassroomGuard.Core.Resources;
 using ClassroomGuard.Core.Models;
 
 namespace ClassroomGuard.Core.Ipc;
@@ -21,11 +22,13 @@ public enum ControlAction
     ApproveInstall,      // redeem a Telegram-delivered one-time install code (no teacher auth needed locally — the code IS the auth)
     StartTest, SaveAnswers, FinishTest, ResumeTest,
     LockScreen = 12, UnlockScreen = 13, ReportScreenCover = 14, RaiseHand = 15, LowerHand = 16,
+    ClaimLink=17, CompleteLink=18, ExamEvent=19,
     ReportTestResult = 11,    // student finished a test — Agent forwards summary to teacher Telegram
 }
 
 public sealed class ControlRequest
 {
+    public string? ReceiptId {get;set;}
     public string? ScreenLockToken { get; set; }
     public bool ScreenCovered { get; set; }
     public int MonitorCount { get; set; }
@@ -47,6 +50,7 @@ public sealed class ControlResponse
 {
     public bool Ok { get; set; }
     public string Message { get; set; } = "";
+    public LinkTicket? Link {get;set;}
     public bool MustChangePassword { get; set; }
     public AgentHealth? Health { get; set; }
     public AttemptView? Attempt { get; set; }

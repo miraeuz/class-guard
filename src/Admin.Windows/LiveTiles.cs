@@ -32,7 +32,7 @@ public partial class MainWindow
     private Tile NewTile(MachineInfo m)
     {
         var key=EndpointKey(m);
-        var name=new CheckBox { MinHeight=44,FontSize=16,FontWeight=FontWeights.SemiBold,VerticalContentAlignment=VerticalAlignment.Center };
+        var name=new CheckBox { Margin=new Thickness(0),MinHeight=44,FontSize=16,FontWeight=FontWeights.SemiBold,VerticalContentAlignment=VerticalAlignment.Center };
         name.Click+=(_,_)=>{if(name.IsChecked==true)_selected.Add(key);else _selected.Remove(key);UpdateSelection();};
         var state=new TextBlock {TextWrapping=TextWrapping.Wrap,FontWeight=FontWeights.SemiBold};
         var info=new TextBlock { TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,8) };
@@ -76,13 +76,18 @@ public partial class MainWindow
             }
             t.Card.Width=CardWidth();
             t.Name.Content=StudentLabel(m);
+            t.Card.Padding=new Thickness(12,4,12,8);
+            t.Card.Effect=null;
             t.Name.IsChecked=_selected.Contains(key);
             var ready=CanTarget(m);
             var locked=m.Health?.ScreenLocked==true;
             var needHelp=m.Health?.HelpRequested==true;
-            t.State.Text=(!ready?"◇ ":needHelp?"! Yordam · ":locked?"▣ ":"✓ ")+DescribeStatus(m);
+            t.State.Text=!ready?"◇ "+DescribeStatus(m):needHelp?"! Yordam so‘raldi":locked?"▣ "+DescribeStatus(m):
+                m.Health?.WebExam!=null?"◷ Imtihon · qisman":m.ReportedState?.StudentModeActive==true?"✓ Ulangan · o‘quvchi":"✓ Ulangan · ruxsat";
+            t.State.ToolTip=DescribeStatus(m);
             t.State.SetResourceReference(TextBlock.ForegroundProperty,!ready||needHelp?"Warning":locked?"AccentText":"Success");
             var details=new List<string> { m.Ip,Age(m) };
+            if(ResourceStatus(m) is { Length:>0 } status)details.Add(status.TrimStart(' ','·'));
             if(m.Health?.LessonTitle is {} title)details.Add(title);
             if(m.Health?.PausedTests>0)details.Add($"{m.Health.PausedTests} test pauzada");
             if(m.Health?.PendingReports>0)details.Add($"{m.Health.PendingReports} PDF navbatda");

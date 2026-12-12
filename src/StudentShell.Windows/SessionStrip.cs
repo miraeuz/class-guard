@@ -28,6 +28,7 @@ public partial class MainWindow
         {
             if (_screenLocked) ApplyScreenLock(false);
             notices.Clear();
+            CloseExam();
             announcement=null;
         }
         var lines=notices.Where(n=>n.RemainingSeconds>age).Select(n=>
@@ -41,6 +42,7 @@ public partial class MainWindow
             return $"{label} · {n.Teacher} · {time:hh\\:mm\\:ss}";
         });
         stripText.Text=string.Join("   |   ",lines);
+        if (lastLink is { } delivered && delivered.Until>DateTimeOffset.UtcNow) stripText.Text+="  "+delivered.Text;
         if (announcement is { } msg && msg.Until>DateTimeOffset.UtcNow)
             stripText.Text+= (stripText.Text.Length>0?"\n":"")+$"{msg.Teacher}  ·  {msg.Text}";
         if (stripText.Text.Length==0) { strip?.Hide(); return; }

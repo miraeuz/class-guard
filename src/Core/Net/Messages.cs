@@ -1,3 +1,4 @@
+using ClassroomGuard.Core.Resources;
 using ClassroomGuard.Core.Models;
 
 namespace ClassroomGuard.Core.Net;
@@ -26,7 +27,7 @@ public enum NetCommand
     LockScreen,
     UnlockScreen,
     BeginLesson, EndLesson, AcknowledgeHelp, PauseTests, ResumeTests,
-    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce,
+    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce, OpenLink, StartWebExam,
 }
 
 public sealed class NetRequest
@@ -36,6 +37,8 @@ public sealed class NetRequest
     public string Signature { get; set; } = "";
     public string TargetId { get; set; } = "";
     public string OperationId { get; set; } = Guid.NewGuid().ToString("N");
+    public ResourceLink? Link {get;set;}
+    public ExamProfile? Exam {get;set;}
     public string? Announcement { get; set; }
     public int LeaseSeconds { get; set; } = 90;
     public int DurationMinutes { get; set; } = 60;

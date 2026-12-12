@@ -1,3 +1,4 @@
+using ClassroomGuard.Core.Resources;
 using System.Runtime.InteropServices;
 using ClassroomGuard.Agent.Net;
 using ClassroomGuard.Core;
@@ -18,6 +19,12 @@ public sealed class Worker : BackgroundService
     private readonly PolicyStore _store;
     private readonly ScreenLockStore _screenLock;
     private readonly LessonStore _lessons;
+    private readonly LinkQueue _links;
+    private readonly Dictionary<string,(int Session,string Sid)> _claims=new();
+    private ExamProfile? _exam;
+    private string? _examHost;
+    private DateTimeOffset? _examDisplayed;
+    private readonly List<string> _events=new();
     private Announcement? _notice;
     private DateTimeOffset? _helpAt;
     private int _helpSession=-1;
@@ -60,6 +67,7 @@ public sealed class Worker : BackgroundService
         _installer=new(log,new InstallCodeStore(),_telegram,()=>_config.StudentUserSids);
         _coordinator=new(log,()=>_config.EnableSrpEnforcement,new IEnforcer[]{new HostsEnforcer(log),new SrpInstallEnforcer(log,()=>_config.EnableSrpEnforcement),new DownloadEnforcer(log),_installer,new AppAllowListEnforcer(log,()=>_config.StudentUserSids,_installer.IsApproved)});
         _attempts=new(log);
+        _links=new(Path.Combine(AppPaths.DataDir,"link-receipts.json"),log);
         _sessions=new SessionCoordinator(Path.Combine(AppPaths.DataDir,"sessions.json"),log,RestoreLease);
         // Ownerless temporary state from earlier versions is unsafe after a restart.
         if (_screenLock.Locked) _screenLock.Set(false);
@@ -107,6 +115,7 @@ public sealed class Worker : BackgroundService
     {
         switch (lease.Kind)
         {
+            case "Exam": _exam=null;_examHost=null;_examDisplayed=null;break;
             case "Screen":
                 _screenLock.Set(false);
                 _screenCover.Reset();
@@ -156,8 +165,26 @@ public sealed class Worker : BackgroundService
             Lease NewLease(string kind, int minutes=0) => new(kind,owner,name,r.OperationId,
                 DateTimeOffset.UtcNow.AddMinutes(minutes==0?r.DurationMinutes:minutes),r.LeaseSeconds);
             _sessions.Expire();
+            if (_exam!=null && r.Command is NetCommand.BeginLesson or NetCommand.SetState or NetCommand.DisableStudent)
+                return NetResponse.Fail("Avval veb-imtihonni tugating.");
             switch(r.Command)
             {
+                case NetCommand.OpenLink:
+                    if(r.Link==null || !ResourcePolicy.Allowed(r.Link,Effective(),_exam) || _screenLock.Locked)
+                        return NetResponse.Fail("Havola joriy cheklovlarga mos kelmaydi.");
+                    var receipt=_links.Enqueue(r.OperationId,name,r.Link);
+                    var sent=Status();
+                    sent.Ok=receipt.Status is "Queued" or "Launched" or "Fallback";
+                    sent.Message=receipt.Status;
+                    return sent;
+                case NetCommand.StartWebExam:
+                    if(r.Exam==null || _lessons.Active!=null || _screenLock.Locked || Effective().AppAllowListEnabled || Effective().SiteMode!=SiteBlockingMode.Off)
+                        return NetResponse.Fail("Avval faol dars yoki qarama-qarshi cheklovni yakunlang.");
+                    r.Exam.Validate();
+                    _sessions.Start(NewLease("Exam"),()=>{ _exam=r.Exam;_events.Clear(); });
+                    var examStatus=Status();
+                    examStatus.Message="Qisman · faqat imtihon oynasi. Oyna tasdig‘i kutilmoqda.";
+                    return examStatus;
                 case NetCommand.Announce:
                     if (string.IsNullOrWhiteSpace(r.Announcement) || r.Announcement.Length>280 || r.Announcement.Any(char.IsControl))
                         return NetResponse.Fail("1–280 belgidan iborat xabar kiriting.");
@@ -239,6 +266,12 @@ public sealed class Worker : BackgroundService
     {
         if (_notice?.Until<=DateTimeOffset.UtcNow) _notice=null;
         _health.Notice=_notice;
+        _health.WebExam=_exam;
+        _health.ExamSession=_sessions.Find("Exam")?.Id;
+        _health.ExamHost=_examHost;
+        _health.ExamDisplayed=_examDisplayed;
+        _health.ExamEvents=_events.ToList();
+        _health.LastLink=_links.Last;
         _health.Sessions=_sessions.Notices();
         _health.LessonId=_lessons.Active?.Id;_health.LessonTitle=_lessons.Active?.Title;_health.LessonGroup=_lessons.Active?.Group;
         _health.PendingReports=_attempts.PendingReports;
@@ -257,6 +290,31 @@ public sealed class Worker : BackgroundService
     {
         lock(_gate)
         {
+            if(r.Action is ControlAction.ClaimLink or ControlAction.CompleteLink or ControlAction.ExamEvent)
+            {
+                if(!_config.StudentUserSids.Contains(caller.Sid) || caller.SessionId!=unchecked((int)WTSGetActiveConsoleSessionId()))
+                    return ControlResponse.Fail("Active enrolled session required.");
+                _sessions.Expire();
+                if(r.Action==ControlAction.ExamEvent)
+                {
+                    if(_exam==null || _sessions.Find("Exam")?.Id!=r.ReceiptId)return ControlResponse.Fail("Exam ended.");
+                    var host=r.Message??"";
+                    if(host.Length>253 || host.Any(c=>!(char.IsAsciiLetterOrDigit(c)||c=='.'||c=='-')))return ControlResponse.Fail("Invalid host.");
+                    if(r.ScreenCovered){_examHost=host;_examDisplayed=DateTimeOffset.UtcNow;}
+                    else { _events.Add($"{DateTimeOffset.UtcNow:O} · {host}"); if(_events.Count>100)_events.RemoveAt(0); }
+                    return ControlResponse.Success();
+                }
+                if(r.Action==ControlAction.ClaimLink)
+                {
+                    var next=_links.Claim(link=>!_screenLock.Locked && ResourcePolicy.Allowed(link,Effective(),_exam));
+                    if(next!=null)_claims[next.Id]=(caller.SessionId,caller.Sid);
+                    return new(){Ok=true,Link=next};
+                }
+                if(r.ReceiptId is not {} id || !_claims.TryGetValue(id,out var expected) || expected!=(caller.SessionId,caller.Sid) ||
+                    !_links.Complete(id,r.Message??""))return ControlResponse.Fail("Stale receipt.");
+                _claims.Remove(id);
+                return ControlResponse.Success();
+            }
             if(r.Action is ControlAction.RaiseHand or ControlAction.LowerHand)
             {
                 if((!_config.StudentUserSids.Contains(caller.Sid)&&!caller.Administrator)||caller.SessionId!=unchecked((int)WTSGetActiveConsoleSessionId()))return ControlResponse.Fail("Only the active enrolled console user may request help.");

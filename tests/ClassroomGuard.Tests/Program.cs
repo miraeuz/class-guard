@@ -288,6 +288,7 @@ try
     using(var pages=PdfSharp.Pdf.IO.PdfReader.Open(big,PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))Check(pages.PageCount>10,"200-question PDF paginates");
     archive.Remove(quiz.Id);Check(archive.Tests().Count==0&&archive.Results().Count==3,"bank deletion preserves result archive");
     SafetyChecks.Run(root,cert,Check);
+    ResourceChecks.Run(root,Check);
     Console.WriteLine($"ALL {passed} REGRESSION CHECKS PASSED");return 0;
 }
 finally{Directory.Delete(root,true);}

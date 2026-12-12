@@ -34,7 +34,8 @@ public partial class MainWindow
     }
     private void LayoutDashboard()
     {
-        var wide=ActualWidth>=1280;
+        var wide=ActualWidth>=1440;
+        SeatCaption.Visibility=SeatColumns.Visibility=_layout.Seating?Visibility.Visible:Visibility.Collapsed;
         DetailsColumn.Width=new GridLength(wide?280:0);
         Grid.SetColumn(DetailsPanel,wide?1:0);Grid.SetRow(DetailsPanel,wide?0:1);
         MachineHost.Margin=new Thickness(0,0,wide?16:0,wide?0:12);
@@ -49,7 +50,7 @@ public partial class MainWindow
     {
         var width=Math.Max(240,MachineHost.ActualWidth);
         if(_layout.Seating)return Math.Max(220,Math.Floor(width/_layout.Columns)-12);
-        var size=TileSize.SelectedIndex switch { 0=>216,2=>360,3=>width,_=>280 };
+        var size=TileSize.SelectedIndex switch { 0=>204,2=>340,3=>width,_=>236 };
         return Math.Max(200,Math.Floor(width/Math.Max(1,(int)(width/size)))-12);
     }
     private void RenderMachines(List<MachineInfo> machines)
@@ -90,7 +91,7 @@ public partial class MainWindow
     }
     private void OnViewChanged(object sender,RoutedEventArgs e)
     {
-        if(!_dashboardReady)return;_layout.Seating=SeatingToggle.IsChecked==true;SaveLayout();RefreshMachines();
+        if(!_dashboardReady)return;_layout.Seating=SeatingToggle.IsChecked==true;LayoutDashboard();SaveLayout();RefreshMachines();
     }
     private void OnColumnsChanged(object sender,SelectionChangedEventArgs e)
     {

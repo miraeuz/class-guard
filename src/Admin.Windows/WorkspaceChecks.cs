@@ -26,12 +26,16 @@ public partial class MainWindow
             OnNav(NavDash,new());
             MachineCount.Text="SAMPLE · 40 ta kompyuter";MachineEmpty.Visibility=Visibility.Collapsed;
             Title="SAMPLE · ClassroomGuard";UpdateLayout();
+            HealthLabel.Text="30/40 tayyor";KeyStatus.Text="SAMPLE";OverviewText.Text="SAMPLE  ·  Sinov ma’lumotlari";
             var root="ui-checks";
             Directory.CreateDirectory(root);
             var watch=Stopwatch.StartNew();
             foreach(var width in new[]{1366,960})
             {
                 Width=width;Height=820;
+                var content=(FrameworkElement)Content;
+                content.Width=width;
+                content.Height=820;
                 LayoutDashboard();UpdateLayout();
                 foreach(var index in new[]{0,1,2,3})
                 {
@@ -44,7 +48,7 @@ public partial class MainWindow
                     if(QuickBar.Children.OfType<Button>().Count(b=>b.ActualHeight>=44)!=6)throw new InvalidOperationException("Action bar target size.");
                     if(index==1)
                     {
-                        var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                        var bitmap=new RenderTargetBitmap(width,820,96,96,System.Windows.Media.PixelFormats.Pbgra32);
                         bitmap.Render((System.Windows.Media.Visual)Content);
                         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
                         using var file=File.Create(Path.Combine(root,$"sample-{width}-{(ThemeManager.Dark?"dark":"light")}.png"));png.Save(file);

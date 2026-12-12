@@ -37,7 +37,7 @@ public partial class MainWindow
             shortcuts.Add(title,action);
             QuickBar.Children.Add(ActionButton(title,action,primary));
         }
-        Shortcut("Ilova",()=>OpenResource("focus"));
+        Shortcut("Ilova filtri",()=>OpenResource("focus"));
         Shortcut("Imtihon",()=>OpenResource("exam"),true);
         Shortcut("Havola",()=>OpenResource("link"));
         Shortcut("Ekranni yopish",async ()=>await DispatchScope(NetCommand.LockScreen,"Ekranni yopish"));
@@ -59,7 +59,7 @@ public partial class MainWindow
 
     private void OpenResource(string name)
     {
-        if (name=="exam") { OnNav(NavBank,new()); return; }
+        if (name is "exam" or "link") { ShowResource(name); return; }
         OnNav(NavPush,new());
         var input=name=="focus"?AppsBox:LibraryBox;
         input.BringIntoView();
@@ -116,7 +116,7 @@ public partial class MainWindow
             $"{ready} ta qurilma tasdiqlandi.")+
             "\n\nO‘qituvchi sertifikati · %APPDATA%\\ClassroomGuard\\teacher.cer\nSHA-256    "+DeviceIdentity.Fingerprint(_identity);
         if(PageDevices.IsVisible)
-            DeviceList.Text=string.Join("\n\n",all.Select(m=>$"{StudentLabel(m)}   ·   {m.Ip}   ·   {DescribeStatus(m)}   ·   {Age(m)}"));
+            DeviceList.Text=string.Join("\n\n",all.Select(m=>$"{StudentLabel(m)}   ·   {m.Ip}   ·   {DescribeStatus(m)}   ·   {Age(m)}{ResourceStatus(m)}"));
         var active=all.Where(m=>m.Health?.Sessions.Count>0).ToList();
         foreach(var m in all.Where(CanTarget))
             if(unresolved.TryGetValue(m.MachineId,out var old) && m.LastVerified>old.LastVerified && m.Health?.Sessions.Count==0 && m.Health.Healthy)
