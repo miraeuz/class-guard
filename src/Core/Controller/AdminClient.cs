@@ -11,7 +11,7 @@ public interface IAdminClient { Task<NetResponse> SendAsync(MachineInfo machine,
 public sealed class AdminClient : IAdminClient
 {
     private readonly ClassroomKey _key;
-    private readonly IReadOnlyDictionary<string,string> _pins;
+    private readonly Dictionary<string,string> _pins;
     private readonly System.Security.Cryptography.X509Certificates.X509Certificate2? _identity;
     public AdminClient(ClassroomKey key, IReadOnlyDictionary<string,string> pins,
         System.Security.Cryptography.X509Certificates.X509Certificate2? identity=null)
@@ -20,11 +20,18 @@ public sealed class AdminClient : IAdminClient
         _pins=new Dictionary<string,string>(pins);
         _identity=identity;
     }
+    public void Enroll(string id,string fingerprint)
+    {
+        if (fingerprint.Length!=64 || !fingerprint.All(Uri.IsHexDigit))throw new ArgumentException("SHA-256");
+        lock(_pins) _pins.Add(id,fingerprint);
+    }
     public async Task<NetResponse> SendAsync(MachineInfo machine,NetRequest request,int timeoutMs=10000)
     {
         machine=machine.Snapshot();
         if(machine.IdentityConflict)return NetResponse.Fail("Duplicate identity: repair and re-enroll the affected PCs before management.");
-        if(!_pins.TryGetValue(machine.MachineId,out var pin))return NetResponse.Fail("Device not enrolled. Import its certificate enrollment file in Settings.");
+        string? pin;
+        lock(_pins) _pins.TryGetValue(machine.MachineId,out pin);
+        if(pin==null)return NetResponse.Fail("Device not enrolled. Import its certificate enrollment file in Settings.");
         try
         {
             using var timeout=new CancellationTokenSource(timeoutMs);var ct=timeout.Token;

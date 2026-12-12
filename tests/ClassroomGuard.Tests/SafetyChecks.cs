@@ -72,6 +72,12 @@ internal static class SafetyChecks
         check(rsa.VerifyData(body,signature,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1),"TLS actor and operation audit signature verifies");
         body[0]^=1;
         check(!rsa.VerifyData(body,signature,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1),"Edited audit row fails verification");
+        var profile=Path.Combine(root,"sample-operator");
+        var phrase=Guid.NewGuid().ToString("N");
+        using(var one=OperatorProfile.Open(profile,phrase))
+        using(var again=OperatorProfile.Open(profile,phrase))
+            check(DeviceIdentity.Fingerprint(one)==DeviceIdentity.Fingerprint(again) && again.HasPrivateKey,"Encrypted operator identity survives a restart");
+        check(Fails(()=>OperatorProfile.Open(profile,phrase+"x")),"Wrong personal passphrase rejected");
         if (OperatingSystem.IsWindows())
         {
             foreach (bool machine in new[]{true,false})

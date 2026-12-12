@@ -77,9 +77,9 @@ public sealed class DesktopApp : Application
         };
         AutomationProperties.SetName(state, T("Qurilma holati", "Состояние устройства", "Device status") + " · " + state.Text);
         var description = teacher
-            ? T("Linux konsoli ishga tushdi. Sinfga ulanish keyingi bosqichda qo‘shiladi.",
-                "Консоль Linux запущена. Подключение к классу появится на следующем этапе.",
-                "The Linux console is running. Classroom pairing is scheduled for a later stage.")
+            ? T("Profilni oching. Qurilma sertifikatini administrator bilan tekshiring.",
+                "Откройте профиль и сверьте отпечаток с администратором.",
+                "Open your profile and verify the device fingerprint with your administrator.")
             : T("Ekran kuzatuvi o‘chirilgan. Dastur hozir hech qanday cheklov qo‘llamaydi.",
                 "Просмотр экрана отключён. Приложение сейчас не применяет ограничений.",
                 "Screen viewing is off. This application is applying no restrictions.");
@@ -88,9 +88,10 @@ public sealed class DesktopApp : Application
         panel.Children.Add(heading);
         panel.Children.Add(state);
         panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, FontSize = 16 });
+        if(teacher)TeacherWorkspace.Add(window,panel,state);
         var close = new Button
         {
-            Content = T("Yopish", "Закрыть", "Close"), MinHeight = 44, MinWidth = 96,
+            Name="CloseWorkspace", Content = T("Yopish", "Закрыть", "Close"), MinHeight = 44, MinWidth = 96,
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0)
         };
         close.Click += (_, _) => window.Close();
