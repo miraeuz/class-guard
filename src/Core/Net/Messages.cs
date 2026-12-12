@@ -27,7 +27,7 @@ public enum NetCommand
     LockScreen,
     UnlockScreen,
     BeginLesson, EndLesson, AcknowledgeHelp, PauseTests, ResumeTests,
-    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce, OpenLink, StartWebExam,
+    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce, OpenLink, StartWebExam, StartFocus,
 }
 
 public sealed class NetRequest
@@ -38,6 +38,7 @@ public sealed class NetRequest
     public string TargetId { get; set; } = "";
     public string OperationId { get; set; } = Guid.NewGuid().ToString("N");
     public ResourceLink? Link {get;set;}
+    public FocusApp? Focus {get;set;}
     public ExamProfile? Exam {get;set;}
     public string? Announcement { get; set; }
     public int LeaseSeconds { get; set; } = 90;

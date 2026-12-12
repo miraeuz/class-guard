@@ -30,26 +30,39 @@ public partial class MainWindow
             var root="ui-checks";
             Directory.CreateDirectory(root);
             var watch=Stopwatch.StartNew();
+            // Detach from the CI desktop so the 1024px virtual screen cannot clip a wider sample.
+            var content=(FrameworkElement)Content;
+            Content=null;
             foreach(var width in new[]{1366,960})
             {
                 Width=width;Height=820;
-                var content=(FrameworkElement)Content;
+                void ArrangeSample()
+                {
+                    content.Measure(new Size(width,820));
+                    content.Arrange(new Rect(0,0,width,820));
+                    content.UpdateLayout();
+                }
                 content.Width=width;
                 content.Height=820;
-                LayoutDashboard();UpdateLayout();
+                LayoutDashboard();ArrangeSample();
                 foreach(var index in new[]{0,1,2,3})
                 {
                     TileSize.SelectedIndex=index;
-                    RenderMachines(sample);UpdateLayout();
+                    RenderMachines(sample);ArrangeSample();
                     var card=MachinePanel.Children[0];
                     sample[1].Health!.HelpRequested=!sample[1].Health!.HelpRequested;
-                    RenderMachines(sample);UpdateLayout();
+                    RenderMachines(sample);ArrangeSample();
                     if(MachinePanel.Children.Count!=40 || card!=MachinePanel.Children[0])throw new InvalidOperationException("Polling replaced a sibling.");
                     if(QuickBar.Children.OfType<Button>().Count(b=>b.ActualHeight>=44)!=6)throw new InvalidOperationException("Action bar target size.");
                     if(index==1)
                     {
                         var bitmap=new RenderTargetBitmap(width,820,96,96,System.Windows.Media.PixelFormats.Pbgra32);
-                        bitmap.Render((System.Windows.Media.Visual)Content);
+                        HealthLabel.Text=$"{sample.Count(CanTarget)}/40 tayyor";
+                        ArrangeSample();
+                        bitmap.Render(content);
+                        var corner=new byte[4];
+                        bitmap.CopyPixels(new Int32Rect(width-2,818,1,1),corner,4,0);
+                        if(corner[3]<250)throw new InvalidOperationException("Sample is clipped");
                         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
                         using var file=File.Create(Path.Combine(root,$"sample-{width}-{(ThemeManager.Dark?"dark":"light")}.png"));png.Save(file);
                     }

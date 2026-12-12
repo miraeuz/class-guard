@@ -37,7 +37,7 @@ public partial class MainWindow
             shortcuts.Add(title,action);
             QuickBar.Children.Add(ActionButton(title,action,primary));
         }
-        Shortcut("Ilova filtri",()=>OpenResource("focus"));
+        Shortcut("Ilova",()=>OpenResource("focus"));
         Shortcut("Imtihon",()=>OpenResource("exam"),true);
         Shortcut("Havola",()=>OpenResource("link"));
         Shortcut("Ekranni yopish",async ()=>await DispatchScope(NetCommand.LockScreen,"Ekranni yopish"));
@@ -60,10 +60,7 @@ public partial class MainWindow
     private void OpenResource(string name)
     {
         if (name is "exam" or "link") { ShowResource(name); return; }
-        OnNav(NavPush,new());
-        var input=name=="focus"?AppsBox:LibraryBox;
-        input.BringIntoView();
-        input.Focus();
+        ShowFocus();
     }
 
     private void GoSettings(object sender,RoutedEventArgs e)=>OnNav(NavSettings,e);

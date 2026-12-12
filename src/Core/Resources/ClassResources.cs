@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 
 namespace ClassroomGuard.Core.Resources;
 
+public enum FocusApp { Word, Excel, PowerPoint, VSCode }
+public sealed record FocusNotice(FocusApp App,string Digest,string Id);
 public enum BrowserChoice { Default, Edge, Chrome, Firefox }
 public sealed record ResourceLink(string Url,BrowserChoice Browser=BrowserChoice.Default,bool NewWindow=false);
 public sealed record ExamProfile(string Name,int Version,string Start,string[] Rules)

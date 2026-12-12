@@ -89,6 +89,7 @@ public sealed class DesktopApp : Application
         panel.Children.Add(state);
         panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, FontSize = 16 });
         if(teacher)TeacherWorkspace.Add(window,panel,state);
+        else DesktopInbox.Add(window,panel,state);
         var close = new Button
         {
             Name="CloseWorkspace", Content = T("Yopish", "Закрыть", "Close"), MinHeight = 44, MinWidth = 96,

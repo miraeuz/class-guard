@@ -14,7 +14,7 @@ AppId={{6F3C9B2E-6E4B-4C55-9E77-5C1B7A0D2F11}
 AppName=ClassroomGuard
 AppVersion={#MyVersion}
 AppVerName=ClassroomGuard {#MyVersion}
-AppPublisher=Mirae
+AppPublisher=Muhammadiev Jahongirxon
 DefaultDirName={autopf}\ClassroomGuard
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -32,14 +32,14 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=no
-SetupLogging=yes
+SetupLogging=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Types]
-Name: "student"; Description: "Student computer  (O'quvchi kompyuteri)"
-Name: "teacher"; Description: "Teacher computer  (O'qituvchi kompyuteri)"
+Name: "student"; Description: "Install as Student  (O'quvchi kompyuteri)"
+Name: "teacher"; Description: "Install as Teacher  (O'qituvchi kompyuteri)"
 
 [Components]
 Name: "student"; Description: "Student: protection service + student app with lessons and tests"; Types: student; Flags: fixed
@@ -77,21 +77,33 @@ var
   Progress: TOutputMarqueeProgressWizardPage;
 
 procedure InitializeWizard;
+var
+  RequestedRole: String;
 begin
+  RequestedRole := LowerCase(ExpandConstant('{param:ROLE|}'));
+  if (RequestedRole = 'teacher') or (RequestedRole = 'student') then
+    begin
+      if RequestedRole = 'teacher' then WizardForm.TypesCombo.ItemIndex := 1
+      else WizardForm.TypesCombo.ItemIndex := 0;
+      WizardForm.TypesCombo.OnChange(WizardForm.TypesCombo);
+    end;
+
   ClassPage := CreateInputQueryPage(wpSelectComponents,
     'Classroom password  (Sinf paroli)',
     'Use the SAME classroom password on the teacher computer and on every student computer.',
-    'This password links the computers of one classroom together. Nothing else needs to be copied between computers.' + #13#10 +
+    'This password links the computers of one classroom together. An administrator must also enroll the teacher certificate.' + #13#10 +
     'O''qituvchi va barcha o''quvchi kompyuterlarida bir xil sinf parolini kiriting.');
   ClassPage.Add('Classroom password (at least 8 characters):', True);
   ClassPage.Add('Repeat classroom password:', True);
   ClassPage.Values[0] := ExpandConstant('{param:CLASSPASS|}');
+  if ClassPage.Values[0] = '' then
+    ClassPage.Values[0] := ExpandConstant('{param:CODE|}');
   ClassPage.Values[1] := ClassPage.Values[0];
 
   StudentPage := CreateInputQueryPage(ClassPage.ID,
     'Student computer  (O''quvchi kompyuteri)',
     'Teacher password and student Windows account for this computer.',
-    'The teacher password unlocks this computer locally and is required for emergency removal.' + #13#10 +
+    'Visible student notices show active sessions. The teacher password is required for emergency removal.' + #13#10 +
     'The student account is created automatically (as a standard user without a password) if it does not exist.');
   StudentPage.Add('Teacher password for this computer (12 to 256 characters):', True);
   StudentPage.Add('Repeat teacher password:', True);
@@ -226,6 +238,9 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := ValidateClassroom;
+  if (ExpandConstant('{param:ROLE|}') <> '') and
+     (LowerCase(ExpandConstant('{param:ROLE|}')) <> LowerCase(WizardSetupType(False))) then
+    Result := 'Use /ROLE=teacher or /ROLE=student and select the same role.';
   if (Result = '') and WizardIsComponentSelected('student') then Result := ValidateStudent;
   if Result <> '' then exit;
   Progress.Show;

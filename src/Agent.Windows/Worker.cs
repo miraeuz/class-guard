@@ -21,6 +21,7 @@ public sealed class Worker : BackgroundService
     private readonly LessonStore _lessons;
     private readonly LinkQueue _links;
     private readonly Dictionary<string,(int Session,string Sid)> _claims=new();
+    private FocusNotice? _focus;
     private ExamProfile? _exam;
     private string? _examHost;
     private DateTimeOffset? _examDisplayed;
@@ -115,6 +116,7 @@ public sealed class Worker : BackgroundService
     {
         switch (lease.Kind)
         {
+            case "Focus": _focus=null;break;
             case "Exam": _exam=null;_examHost=null;_examDisplayed=null;break;
             case "Screen":
                 _screenLock.Set(false);
@@ -165,12 +167,20 @@ public sealed class Worker : BackgroundService
             Lease NewLease(string kind, int minutes=0) => new(kind,owner,name,r.OperationId,
                 DateTimeOffset.UtcNow.AddMinutes(minutes==0?r.DurationMinutes:minutes),r.LeaseSeconds);
             _sessions.Expire();
-            if (_exam!=null && r.Command is NetCommand.BeginLesson or NetCommand.SetState or NetCommand.DisableStudent)
-                return NetResponse.Fail("Avval veb-imtihonni tugating.");
+            if ((_exam!=null || _focus!=null) && r.Command is NetCommand.BeginLesson or NetCommand.SetState or NetCommand.DisableStudent)
+                return NetResponse.Fail("Avval imtihon yoki ilova sessiyasini tugating.");
             switch(r.Command)
             {
+                case NetCommand.StartFocus:
+                    if(r.Focus is not {} app || !Enum.IsDefined(app) || _exam!=null || _lessons.Active!=null ||
+                        Effective().AppAllowListEnabled || _screenLock.Locked || FocusCatalog.Verify(app) is not {} valid)
+                        return NetResponse.Fail("Unsupported · imzolangan ilova topilmadi yoki boshqa cheklov faol.");
+                    _sessions.Start(NewLease("Focus"),()=>_focus=new(app,valid.Hash,r.OperationId));
+                    var focus=Status();
+                    focus.Message="Qisman · ilova tavsiyasi saqlandi, boshqa dasturlar bloklanmagan.";
+                    return focus;
                 case NetCommand.OpenLink:
-                    if(r.Link==null || !ResourcePolicy.Allowed(r.Link,Effective(),_exam) || _screenLock.Locked)
+                    if(_focus!=null || r.Link==null || !ResourcePolicy.Allowed(r.Link,Effective(),_exam) || _screenLock.Locked)
                         return NetResponse.Fail("Havola joriy cheklovlarga mos kelmaydi.");
                     var receipt=_links.Enqueue(r.OperationId,name,r.Link);
                     var sent=Status();
@@ -178,7 +188,7 @@ public sealed class Worker : BackgroundService
                     sent.Message=receipt.Status;
                     return sent;
                 case NetCommand.StartWebExam:
-                    if(r.Exam==null || _lessons.Active!=null || _screenLock.Locked || Effective().AppAllowListEnabled || Effective().SiteMode!=SiteBlockingMode.Off)
+                    if(_focus!=null || r.Exam==null || _lessons.Active!=null || _screenLock.Locked || Effective().AppAllowListEnabled || Effective().SiteMode!=SiteBlockingMode.Off)
                         return NetResponse.Fail("Avval faol dars yoki qarama-qarshi cheklovni yakunlang.");
                     r.Exam.Validate();
                     _sessions.Start(NewLease("Exam"),()=>{ _exam=r.Exam;_events.Clear(); });
@@ -266,6 +276,7 @@ public sealed class Worker : BackgroundService
     {
         if (_notice?.Until<=DateTimeOffset.UtcNow) _notice=null;
         _health.Notice=_notice;
+        _health.Focus=_focus;
         _health.WebExam=_exam;
         _health.ExamSession=_sessions.Find("Exam")?.Id;
         _health.ExamHost=_examHost;
@@ -306,7 +317,7 @@ public sealed class Worker : BackgroundService
                 }
                 if(r.Action==ControlAction.ClaimLink)
                 {
-                    var next=_links.Claim(link=>!_screenLock.Locked && ResourcePolicy.Allowed(link,Effective(),_exam));
+                    var next=_links.Claim(link=>_focus==null && !_screenLock.Locked && ResourcePolicy.Allowed(link,Effective(),_exam));
                     if(next!=null)_claims[next.Id]=(caller.SessionId,caller.Sid);
                     return new(){Ok=true,Link=next};
                 }

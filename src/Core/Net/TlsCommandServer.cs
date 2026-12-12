@@ -17,11 +17,11 @@ public sealed class TlsCommandServer
     private readonly string _trust;
     private readonly SignedAudit _audit;
     public TlsCommandServer(ILogger log, int port, ClassroomKey key, Func<NetRequest,NetResponse> handler,
-        string device, string trust)
+        string device, string trust, string? auditRoot=null)
     {
         _log=log; _port=port; _key=key; _handler=handler;
         _device=device; _trust=trust;
-        _audit=new SignedAudit(Path.Combine(Path.GetDirectoryName(trust)!, "signed-audit"));
+        _audit=new SignedAudit(Path.Combine(auditRoot??Path.GetDirectoryName(trust)!, "signed-audit"));
     }
     public async Task RunAsync(Func<System.Security.Cryptography.X509Certificates.X509Certificate2> loadCertificate, CancellationToken ct)
     {

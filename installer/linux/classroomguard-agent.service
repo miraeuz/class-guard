@@ -1,14 +1,19 @@
 [Unit]
-Description=ClassroomGuard Linux agent readiness host (Stage 0)
-After=local-fs.target
+Description=ClassroomGuard classroom messages and resources
+After=network.target systemd-logind.service
 StartLimitIntervalSec=60
-StartLimitBurst=3
+StartLimitBurst=4
 
 [Service]
 Type=notify
 ExecStart=/opt/classroomguard/agent/ClassroomGuard.Agent.Linux
 WorkingDirectory=/opt/classroomguard/agent
 DynamicUser=yes
+LoadCredential=classroom.key:/etc/classroomguard/classroom.key
+StateDirectory=classroomguard
+StateDirectoryMode=0700
+RuntimeDirectory=classroomguard
+RuntimeDirectoryMode=0755
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -17,7 +22,7 @@ ProtectSystem=strict
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_UNIX
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 UMask=0077
 Restart=on-failure
 RestartSec=5s

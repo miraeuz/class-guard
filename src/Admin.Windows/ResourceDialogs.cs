@@ -18,6 +18,31 @@ public partial class MainWindow
     private readonly AtomicJsonStore<List<ExamProfile>> profiles=ResourceStore<ExamProfile>("web-exams.json");
     private readonly AtomicJsonStore<List<ResourceLink>> savedLinks=ResourceStore<ResourceLink>("class-links.json");
 
+    private async void ShowFocus()
+    {
+        var scope=FreezeScope();
+        var content=new StackPanel {Margin=new Thickness(24)};
+        var dialog=new Window {Title="Ilovaga e’tibor",Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Content=content,Width=540,SizeToContent=SizeToContent.Height};
+        dialog.SetResourceReference(BackgroundProperty,"BgCard");dialog.SetResourceReference(ForegroundProperty,"Text");
+        var app=new ComboBox { ItemsSource=Enum.GetNames<FocusApp>(),SelectedIndex=0,IsTextSearchEnabled=true };
+        var time=new TextBox {Text="30"};
+        content.Children.Add(new TextBlock{Text=scope.Summary,TextWrapping=TextWrapping.Wrap,FontSize=18});
+        content.Children.Add(new TextBlock{Text="Qisman · o‘quvchi imzosi tekshirilgan ilovani o‘zi ochadi. Boshqa dasturlar bloklanmaydi. Windows ilovani to‘liq qulflashni tasdiqlamagan.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,12)});
+        content.Children.Add(app);
+        content.Children.Add(new TextBlock{Text="Davomiyligi · 1–480 daqiqa",Margin=new Thickness(0,12,0,4)});
+        content.Children.Add(time);
+        var confirm=ActionButton("Tavsiyani yuborish",()=>{
+            if(int.TryParse(time.Text,out var value) && value is >=1 and <=480)dialog.DialogResult=true;
+            else time.Focus();
+        },true);
+        confirm.IsEnabled=scope.Devices.Length>0 && _client!=null && !_busy;
+        content.Children.Add(confirm);
+        if(dialog.ShowDialog()==true)
+            await RunOperations("Ilova",scope.Devices.Select(m=>(m,new NetRequest{Command=NetCommand.StartFocus,
+                Focus=(FocusApp)app.SelectedIndex,DurationMinutes=int.Parse(time.Text)})).ToArray());
+    }
+
     private async void ShowResource(string mode)
     {
         if(_busy)return;
@@ -94,7 +119,7 @@ public partial class MainWindow
                 }
                 if(!start){if(profile?.Warnings().Length is not >0)info.Text="Havolaga ruxsat berilgan.";return;}
                 if(scope.Devices.Length==0 || _client==null)throw new InvalidOperationException("Avval tayyor qurilmalarni tanlang.");
-                var conflicts=scope.Devices.Where(m=>!ResourcePolicy.Allowed(link,m.ReportedState,m.Health?.WebExam) ||
+                var conflicts=scope.Devices.Where(m=>m.Health?.Focus!=null || !ResourcePolicy.Allowed(link,m.ReportedState,m.Health?.WebExam) ||
                     m.Health?.ScreenLocked==true || (exam && (m.Health?.LessonId!=null || m.Health?.WebExam!=null))).ToList();
                 if(conflicts.Count>0)throw new InvalidOperationException("Qoidalar bilan ziddiyat · "+string.Join(", ",conflicts.Select(StudentLabel)));
                 foreach(var m in scope.Devices)
@@ -114,6 +139,7 @@ public partial class MainWindow
     {
         var h=m.Health;
         if(h==null)return "";
+        if(h.Focus!=null)return $" · {h.Focus.App} · tavsiya";
         if(h.WebExam!=null)
         {
             var seen=h.ExamDisplayed is {} t && (DateTimeOffset.UtcNow-t).TotalSeconds is >=0 and <=12;

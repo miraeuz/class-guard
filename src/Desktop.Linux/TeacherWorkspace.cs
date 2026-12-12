@@ -86,12 +86,16 @@ internal static class TeacherWorkspace
             roster.Add(f[1],(device,select,state));entry.Text="";
             return Task.CompletedTask;
         }));
+        var linkInput=Input("https://");panel.Children.Add(linkInput);
         async Task Send(NetCommand command)
         {
             if(client==null)return;
             var send=client;
             var chosen=roster.Values.Where(r=>command==NetCommand.GetStatus || r.Select.IsChecked==true).ToArray();
             var text=message.Text?.Trim();
+            var link=new ClassroomGuard.Core.Resources.ResourceLink(linkInput.Text?.Trim()??"");
+            if(command==NetCommand.OpenLink && !ClassroomGuard.Core.Resources.ResourcePolicy.TryUrl(link.Url,out _))
+                throw new ArgumentException("HTTP / HTTPS");
             if(command==NetCommand.Announce && string.IsNullOrEmpty(text))return;
             using var slots=new SemaphoreSlim(6);
             await Task.WhenAll(chosen.Select(async row=>
@@ -102,7 +106,9 @@ internal static class TeacherWorkspace
                 await slots.WaitAsync();
                 try
                 {
-                    var response=await send.SendAsync(m,new(){Command=command,Announcement=command==NetCommand.Announce?text:null});
+                    if(command==NetCommand.OpenLink && !ClassroomGuard.Core.Resources.ResourcePolicy.Allowed(link,m.ReportedState,m.Health?.WebExam))
+                    {row.Status.Text="Blocked";return;}
+                    var response=await send.SendAsync(m,new(){Command=command,Link=command==NetCommand.OpenLink?link:null,Announcement=command==NetCommand.Announce?text:null});
                     SyncEngine.Update(m,response);
                     row.Status.Text=response.Ok ? "✓ "+response.Message : "◇ Unverified · "+response.Message;
                 }
@@ -114,6 +120,7 @@ internal static class TeacherWorkspace
         panel.Children.Add(actions);panel.Children.Add(report);panel.Children.Add(list);panel.Children.Add(message);
         commandBar.Children.Add(Command(T("Tanlanganlarga yuborish","Отправить выбранным","Message selected"),()=>Send(NetCommand.Announce)));
         commandBar.Children.Add(Command(T("Tanlangan ekranlarni ochish","Открыть экраны","Unblank selected"),()=>Send(NetCommand.UnlockScreen)));
+        commandBar.Children.Add(Command(T("Havola yuborish","Открыть ссылку","Open link"),()=>Send(NetCommand.OpenLink)));
         panel.Children.Add(commandBar);
         window.Closed+=(_,_)=>{client?.Dispose();cert?.Dispose();};
     }

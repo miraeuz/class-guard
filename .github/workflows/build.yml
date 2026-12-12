@@ -119,7 +119,7 @@ jobs:
             }
           }
           trap { Write-Host "::error title=student::$($_.Exception.Message)"; Report 'student'; exit 1 }
-          $p = Start-Process dist/ClassroomGuard-Setup.exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TYPE=student','/CLASSPASS=ci-classroom-pass','/TEACHERPASS=sample-recovery-only-22','/STUDENTUSER=cgstudent','/LOG=setup-student.log'
+          $p = Start-Process dist/ClassroomGuard-Setup.exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ROLE=student','/CODE=ci-classroom-pass','/TEACHERPASS=sample-recovery-only-22','/STUDENTUSER=cgstudent','/LOG=setup-student.log'
           Get-Content "$env:ProgramData\ClassroomGuard-setup-error.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Get-Content setup-student.log -Tail 60; Get-Content "$env:ProgramData\ClassroomGuard-setup.log" -ErrorAction SilentlyContinue; throw "Student setup exit $($p.ExitCode)" }
           if ((Get-Service ClassroomGuardAgent).Status -ne 'Running') { throw 'Agent service not running' }
@@ -145,7 +145,7 @@ jobs:
             }
           }
           trap { Write-Host "::error title=teacher::$($_.Exception.Message)"; Report 'teacher'; exit 1 }
-          $p = Start-Process dist/ClassroomGuard-Setup.exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TYPE=teacher','/CLASSPASS=ci-classroom-pass','/LOG=setup-teacher.log'
+          $p = Start-Process dist/ClassroomGuard-Setup.exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ROLE=teacher','/CODE=ci-classroom-pass','/LOG=setup-teacher.log'
           if ($p.ExitCode -ne 0) { Get-Content setup-teacher.log -Tail 60; throw "Teacher setup exit $($p.ExitCode)" }
           if (!(Test-Path "$env:ProgramFiles\ClassroomGuard\Admin\ClassroomGuard.Admin.exe")) { throw 'Admin not installed' }
           $k = (Get-Content "$env:ProgramData\ClassroomGuardTeacher\classroom.key" -Raw).Trim()

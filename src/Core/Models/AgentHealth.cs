@@ -5,6 +5,7 @@ public sealed record Announcement(string Id, string Teacher, string Text, DateTi
 public sealed class AgentHealth
 {
     public List<ClassroomGuard.Core.Sessions.SessionNotice> Sessions { get; set; } = new();
+    public FocusNotice? Focus {get;set;}
     public ExamProfile? WebExam {get;set;}
     public string? ExamSession {get;set;}
     public string? ExamHost {get;set;}
