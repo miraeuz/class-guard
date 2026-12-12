@@ -7,12 +7,14 @@ using ClassroomGuard.Core.Models;
 using ClassroomGuard.Core.Net;
 using ClassroomGuard.Core.Persistence;
 using ClassroomGuard.Core.Security;
+using ClassroomGuard.Core.Sessions;
 using Microsoft.Extensions.Logging;
 namespace ClassroomGuard.Agent;
 public sealed class Worker : BackgroundService
 {
     private readonly ILogger<Worker> _log;
     private readonly AgentConfig _config;
+    private readonly SessionCoordinator _sessions;
     private readonly PolicyStore _store;
     private readonly ScreenLockStore _screenLock;
     private readonly LessonStore _lessons;
@@ -52,11 +54,16 @@ public sealed class Worker : BackgroundService
         _screenLock=new(Path.Combine(AppPaths.DataDir,"screen-lock.json"),log);
         _store=new(AppPaths.StateFile,log);_baseline=_store.Load();
         _credentials=new(AppPaths.UsersFile,AppPaths.BootstrapFile,log);
-        _key=ClassroomKey.FromBase64(File.ReadAllText(AppPaths.ClassroomKeyFile).Trim());
+        _key=ClassroomKey.FromBase64(ProtectedStorage.ReadMachineKey(AppPaths.ClassroomKeyFile,true));
         _telegram=new(log,()=>_config.TelegramBotToken,()=>_config.TelegramChatId);
         _installer=new(log,new InstallCodeStore(),_telegram,()=>_config.StudentUserSids);
         _coordinator=new(log,()=>_config.EnableSrpEnforcement,new IEnforcer[]{new HostsEnforcer(log),new SrpInstallEnforcer(log,()=>_config.EnableSrpEnforcement),new DownloadEnforcer(log),_installer,new AppAllowListEnforcer(log,()=>_config.StudentUserSids,_installer.IsApproved)});
         _attempts=new(log);
+        _sessions=new SessionCoordinator(Path.Combine(AppPaths.DataDir,"sessions.json"),log,RestoreLease);
+        // Ownerless temporary state from earlier versions is unsafe after a restart.
+        if (_screenLock.Locked) _screenLock.Set(false);
+        if (_lessons.Active is { } lesson) _lessons.End(lesson.Id);
+        if (_attempts.PausedCount > 0) _attempts.SetPaused(false,"startup recovery");
     }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -64,7 +71,7 @@ public sealed class Worker : BackgroundService
         lock(_gate)Reconcile();
         using var linked=CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var ct=linked.Token;
-        var tasks=new[]{new ControlPipeServer(_log,HandleLocal).RunAsync(ct),new TlsCommandServer(_log,_config.CommandPort,_key,HandleNet).RunAsync(WindowsDeviceCertificate.LoadOrCreate,ct),new UdpAnnouncer(_log,_config.AnnouncePort,_config.CommandPort,()=>Effective().StudentModeActive).RunAsync(ct),SuperviseAsync(ct)};
+        var tasks=new[]{new ControlPipeServer(_log,HandleLocal).RunAsync(ct),new TlsCommandServer(_log,_config.CommandPort,_key,HandleNet,MachineIdentity.MachineId,Path.Combine(AppPaths.DataDir,"controllers")).RunAsync(WindowsDeviceCertificate.LoadOrCreate,ct),new UdpAnnouncer(_log,_config.AnnouncePort,_config.CommandPort,()=>Effective().StudentModeActive).RunAsync(ct),SuperviseAsync(ct),DeliveryAsync(ct)};
         var first=await Task.WhenAny(tasks);
         if(!stoppingToken.IsCancellationRequested)Environment.ExitCode=1;
         linked.Cancel();
@@ -76,7 +83,14 @@ public sealed class Worker : BackgroundService
         while(!ct.IsCancellationRequested)
         {
             await Task.Delay(TimeSpan.FromSeconds(5),ct);
-            lock(_gate)Reconcile();
+            lock(_gate){_sessions.Expire();Reconcile();}
+        }
+    }
+    private async Task DeliveryAsync(CancellationToken ct)
+    {
+        while(!ct.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5),ct);
             try{await _attempts.DeliverAsync(_telegram,ct);}catch(Exception ex)when(!ct.IsCancellationRequested){_log.LogError(ex,"Result delivery/storage failure");}
         }
     }
@@ -88,6 +102,22 @@ public sealed class Worker : BackgroundService
             var s=(_lessons.Active?.Policy??_baseline).Clone();s.StudentModeActive=!(_unlockUntil>DateTimeOffset.UtcNow || _preparedUntil>DateTimeOffset.UtcNow);return s;
         }
     }
+    private void RestoreLease(Lease lease)
+    {
+        switch (lease.Kind)
+        {
+            case "Screen":
+                _screenLock.Set(false);
+                _screenCover.Reset();
+                break;
+            case "Lesson":
+                if (_lessons.Active?.Id == lease.Id) _lessons.End(lease.Id);
+                break;
+            case "Pause": _attempts.SetPaused(false,"session release"); break;
+            case "Permit": _unlockUntil=null; break;
+        }
+    }
+
     private void Reconcile()
     {
         _health=_coordinator.ApplyStudentModeOrRelease(Effective());_health.UnlockUntil=_unlockUntil;_health.ScreenLocked=_screenLock.Locked;
@@ -119,9 +149,17 @@ public sealed class Worker : BackgroundService
         {
             if(r.Command==NetCommand.GetStatus)return Status();
             if(r.Command==NetCommand.Ping)return NetResponse.Success("pong");
-            if(r.Command!=NetCommand.EnableStudent && !Authorized(r,management,caller,out var why))return NetResponse.Fail(why);
+            if(!Authorized(r,management,caller,out var why))return NetResponse.Fail(why);
+            var owner = r.Actor?.Id ?? caller?.Sid ?? throw new UnauthorizedAccessException();
+            var name = r.Actor?.Name ?? caller?.Sid ?? "O‘qituvchi";
+            Lease NewLease(string kind, int minutes=0) => new(kind,owner,name,r.OperationId,
+                DateTimeOffset.UtcNow.AddMinutes(minutes==0?r.DurationMinutes:minutes),r.LeaseSeconds);
+            _sessions.Expire();
             switch(r.Command)
             {
+                case NetCommand.Heartbeat:
+                    _sessions.Heartbeat(owner,r.Renew);
+                    return NetResponse.Success();
                 case NetCommand.FetchReport:
                     if(!management)return NetResponse.Fail("Management only.");
                     return new(){Ok=true,Report=_attempts.FetchReport(MachineIdentity.MachineId,MachineIdentity.Name)};
@@ -130,10 +168,18 @@ public sealed class Worker : BackgroundService
                     _attempts.ConfirmReport(r.ReportId);
                     return NetResponse.Success();
                 case NetCommand.BeginLesson:
-                    _lessons.Begin(r.Lesson??throw new ArgumentException("Lesson required."));_unlockUntil=null;_preparedUntil=null;break;
+                    if (r.Lesson == null || r.OperationId != r.Lesson.Id) return NetResponse.Fail("Lesson ID required.");
+                    _sessions.Start(NewLease("Lesson"), () =>
+                    {
+                        _lessons.Begin(r.Lesson);
+                        Reconcile();
+                        if (!_health.Healthy) throw new InvalidOperationException("Partial apply. Restoring baseline.");
+                    });
+                    break;
                 case NetCommand.EndLesson:
                     var ending=_lessons.Active;
-                    _lessons.End(r.LessonId??"");_unlockUntil=null;_preparedUntil=null;Reconcile();
+                    _sessions.Stop("Lesson",owner,r.LessonId??"");
+                    Reconcile();
                     var ended=Status();ended.Ok=_health.Healthy;ended.Message="Lesson ended; baseline restored. Screen lock and exam pause unchanged.";
                     if(ending is not null)ended.LessonSummary=_attempts.Summarize(ending);
                     return ended;
@@ -141,22 +187,27 @@ public sealed class Worker : BackgroundService
                     _helpAt=null;return Status();
                 case NetCommand.PauseTests:
                 case NetCommand.ResumeTests:
-                    var affected=_attempts.SetPaused(r.Command==NetCommand.PauseTests,management?"authenticated classroom controller":caller?.Sid??"local teacher");
+                    var affected=_attempts.PausedCount;
+                    if (r.Command==NetCommand.PauseTests)
+                        _sessions.Start(NewLease("Pause"),()=>affected=_attempts.SetPaused(true,name));
+                    else _sessions.Stop("Pause",owner);
                     var timing=Status();timing.Message=$"{affected} active attempts changed; future attempts unaffected.";return timing;
                 case NetCommand.LockScreen:
                 case NetCommand.UnlockScreen:
-                    _screenLock.Set(r.Command==NetCommand.LockScreen);_screenCover.Reset();
+                    if(r.Command==NetCommand.LockScreen)
+                        _sessions.Start(NewLease("Screen"),()=>{_screenLock.Set(true);_screenCover.Reset();});
+                    else _sessions.Stop("Screen",owner);
                     _health.ScreenLocked=_screenLock.Locked;
                     var lockedResponse=Status();
                     lockedResponse.Message=_screenLock.Locked?"Screen lock saved; awaiting student shell display.":"Screen lock released; app restrictions unchanged.";
                     return lockedResponse;
-                case NetCommand.EnableStudent:_unlockUntil=null;_preparedUntil=null;break;
-                case NetCommand.DisableStudent:Unlock(caller?.SessionId??-1);break;
+                case NetCommand.EnableStudent:_sessions.Stop("Permit",owner);_preparedUntil=null;break;
+                case NetCommand.DisableStudent:_sessions.Start(NewLease("Permit",30),()=>Unlock(caller?.SessionId??-1));break;
                 case NetCommand.SetState:
                     if(_lessons.Active is not null)return NetResponse.Fail("End the active lesson before replacing the baseline.");
                     if(r.State is null)return NetResponse.Fail("No policy supplied.");
                     PolicyValidator.Validate(r.State);
-                    var candidate=r.State.Clone();_store.Save(candidate);_baseline=candidate;_unlockUntil=null;_preparedUntil=null;break;
+                    var candidate=r.State.Clone();_store.Save(candidate);_baseline=candidate;break;
                 case NetCommand.Uninstall:
                     var restored=_coordinator.RevertAll();_health=restored;
                     if(!restored.Healthy)return new(){Ok=false,Message="Recovery incomplete. Keep files and backup; inspect control errors.",Health=restored};
@@ -170,6 +221,7 @@ public sealed class Worker : BackgroundService
     }
     private NetResponse Status()
     {
+        _health.Sessions=_sessions.Notices();
         _health.LessonId=_lessons.Active?.Id;_health.LessonTitle=_lessons.Active?.Title;_health.LessonGroup=_lessons.Active?.Group;
         _health.PendingReports=_attempts.PendingReports;
         _health.PausedTests=_attempts.PausedCount;
@@ -236,5 +288,22 @@ public sealed class Worker : BackgroundService
             return new(){Ok=response.Ok,Message=response.Message,State=response.State?.StudentView(),Health=response.Health};
         }
     }
-    private NetResponse HandleNet(NetRequest r)=>Apply(r,true);
+    private NetResponse HandleNet(NetRequest r)
+    {
+        lock (_gate)
+        {
+            if (r.Actor is null || !r.Actor.MaySend(r.Command)) return NetResponse.Fail("Unauthorized");
+            try
+            {
+                var response = Apply(r,true);
+                response.ActiveIds = _sessions.Ids(r.Actor.Id);
+                return response;
+            }
+            catch
+            {
+                Reconcile();
+                throw;
+            }
+        }
+    }
 }

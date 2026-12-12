@@ -26,7 +26,7 @@ public sealed class EnforcementState
     /// <summary>
     /// When true and StudentMode is active, only processes whose executable path
     /// matches an entry in <see cref="AllowedApps"/> (or a built-in system safe
-    /// list) are allowed to start. Everything else is killed.
+    /// list) are allowed to start. Conflicts require a save-and-close preflight.
     /// Empty AllowedApps = no extra app restriction (only install/download/sites).
     /// </summary>
     public bool AppAllowListEnabled { get; set; }
@@ -51,7 +51,7 @@ public sealed class EnforcementState
     public List<TestPackage> Tests { get; set; } = new();
 
     /// <summary>
-    /// Student Mode is the restricted experience. Turning it ON needs no auth;
+    /// Student Mode is the restricted experience. Local changes require teacher authorization;
     /// turning it OFF requires the teacher credential (see spec §4.1).
     /// </summary>
     public bool StudentModeActive { get; set; }
@@ -99,7 +99,10 @@ public sealed class EnforcementState
     {
         var copy = Clone();
         foreach (var test in copy.Tests)
-            foreach (var q in test.Questions) { q.CorrectIndex = -1; q.Explanation=""; }
+        {
+            test.QuestionCount = test.Questions.Count;
+            test.Questions.Clear();
+        }
         return copy;
     }
 

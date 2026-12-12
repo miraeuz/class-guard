@@ -15,6 +15,7 @@ public sealed class AppAllowListEnforcer : IEnforcer,IDisposable
     private ManagementEventWatcher? _watcher;
     private List<string> _rules=new();
     private string? _fault;
+    private readonly HashSet<string> _conflicts=new(StringComparer.OrdinalIgnoreCase);
     public AppAllowListEnforcer(ILogger log,Func<IReadOnlyCollection<string>> sids,Func<string,bool> approved){_log=log;_sids=sids;_approved=approved;}
     public void Apply(EnforcementState s)
     {
@@ -33,7 +34,13 @@ public sealed class AppAllowListEnforcer : IEnforcer,IDisposable
             if(_fault is not null){var error=_fault;Revert();throw new IOException(error);}
         }
         // Includes processes already open when a policy was enabled.
+        lock(_gate) _conflicts.Clear();
         foreach(var p in Process.GetProcesses()){using(p)Check(p.Id);}
+        lock(_gate)
+        {
+            if(_conflicts.Count>0)
+                throw new InvalidOperationException("Ishni saqlang va yoping: "+string.Join(", ",_conflicts.Take(6)));
+        }
     }
     private void Check(int pid)
     {
@@ -58,8 +65,8 @@ public sealed class AppAllowListEnforcer : IEnforcer,IDisposable
                     ? StudentProcess.ProtectedPath(rule) && string.Equals(Path.GetFullPath(rule),full,StringComparison.OrdinalIgnoreCase)
                     : StudentProcess.ProtectedPath(full) && string.Equals(Path.GetFileName(full),rule,StringComparison.OrdinalIgnoreCase)))return;
                 if(_approved(full))return;
-                p.Kill(); // Do not kill system/teacher descendants as a process tree.
-                _log.LogWarning("Filtered student process {Path}",full);
+                // A process may contain an unsaved document, prompt, or background work.
+                _conflicts.Add(Path.GetFileName(full));
             }
             catch(ArgumentException){}catch(InvalidOperationException){}
             catch(Exception ex){_log.LogWarning(ex,"Could not inspect/filter student PID {Pid}",pid);}

@@ -49,7 +49,7 @@ public partial class MainWindow
     {
         if(_busy||_polling){DashStatus.Text="Joriy tekshiruv tugashini kuting.";return;}
         if(_client is null){DashStatus.Text="Avval sinf kalitini yuklang.";return;}
-        var requested=ClassroomTargets();var targets=requested.Where(CanTarget).ToList();
+        var requested=ClassroomTargets();var targets=TargetSnapshot.Freeze(_activeGroup,requested,CanTarget).Devices.ToList();
         if(targets.Count==0){DashStatus.Text="Tayyor PC yo‘q.";return;}
         LessonSession? lesson=null;
         try
@@ -60,7 +60,7 @@ public partial class MainWindow
             var results=new List<SyncEngine.PushResult>();var summaries=new List<object>();
             foreach(var m in targets)
             {
-                var request=new NetRequest { Command=begin?NetCommand.BeginLesson:NetCommand.EndLesson,Lesson=lesson,LessonId=m.Health?.LessonId };
+                var request=new NetRequest { Command=begin?NetCommand.BeginLesson:NetCommand.EndLesson,Lesson=lesson,OperationId=lesson?.Id??Guid.NewGuid().ToString("N"),LessonId=m.Health?.LessonId };
                 if(!begin&&request.LessonId is null){results.Add(new(m,false,"Faol dars yo‘q."));continue;}
                 var response=await _client.SendAsync(m,request);SyncEngine.Update(m,response);results.Add(new(m,response.Ok,response.Message));
                 summaries.Add(new { m.Name,m.MachineId,response.Ok,response.Message,response.LessonSummary });
@@ -82,12 +82,13 @@ public partial class MainWindow
     {
         if(_sync is null||_discovery is null){PushStatus.Text="Sozlamalarda sinf kalitini yuklang.";return;}
         if(_busy||_polling){PushStatus.Text="Tekshiruv tugagach qayta urinib ko‘ring.";return;}
-        var selected=_discovery.Machines.Where(m=>_selected.Contains(EndpointKey(m))&&!m.IdentityConflict&&_config.DevicePins.ContainsKey(m.MachineId)).ToList();
+        var frozen=TargetSnapshot.Freeze("Tanlangan",_discovery.Machines.Where(m=>_selected.Contains(EndpointKey(m))),m=>!m.IdentityConflict&&_config.DevicePins.ContainsKey(m.MachineId));
+        var selected=frozen.Devices.ToList();
         if(selected.Count==0){MessageBox.Show("Avval boshqaruv sahifasida PC larni tanlang.");return;}
         try
         {
             var state=ReadPolicyForm();
-            if(MessageBox.Show($"Qoidalar sahifasidagi to‘liq siyosat va {state.Tests.Count} test {selected.Count} ta tanlangan PC ga biriktirilsinmi? Offline PC qaytganda oladi. Faol dars tugaguncha yangilash kutiladi.","Tanlangan PC siyosati",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            if(MessageBox.Show($"{frozen.Summary}. Qoidalar sahifasidagi to‘liq siyosat va {state.Tests.Count} test {selected.Count} ta tanlangan PC ga biriktirilsinmi? Offline PC qaytganda oladi. Faol dars tugaguncha yangilash kutiladi.","Tanlangan PC siyosati",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             _busy=true;_sync.SetDeviceIntended(selected.Select(m=>m.MachineId),state);
             var results=await _sync.PushAllAsync(selected.Where(m=>CanTarget(m)&&m.Health?.LessonId is null));ShowResults("Tanlangan siyosat",results);
             PushStatus.Text=$"{selected.Count} ta PC uchun saqlandi. Offline yoki faol darsdagi PC uchun keyin qo‘llanadi.";

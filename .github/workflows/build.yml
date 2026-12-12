@@ -128,7 +128,9 @@ jobs:
           if ($p.ExitCode -ne 0) { Get-Content setup-teacher.log -Tail 60; throw "Teacher setup exit $($p.ExitCode)" }
           if (!(Test-Path "$env:ProgramFiles\ClassroomGuard\Admin\ClassroomGuard.Admin.exe")) { throw 'Admin not installed' }
           $k = (Get-Content "$env:ProgramData\ClassroomGuardTeacher\classroom.key" -Raw).Trim()
-          if ([Convert]::FromBase64String($k).Length -ne 32) { throw 'Bad teacher key' }
+          if (!$k.StartsWith('dpapi-v1:')) { throw 'Teacher key missing DPAPI protection' }
+          $clear = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($k.Substring(9)), $null, 'LocalMachine')
+          if ([Convert]::FromBase64String([Text.Encoding]::UTF8.GetString($clear)).Length -ne 32) { throw 'Bad teacher key' }
           if (!(Get-NetFirewallRule -Name ClassroomGuard-AdminDiscovery -ErrorAction SilentlyContinue)) { throw 'Discovery firewall rule missing' }
           $u = Start-Process "$env:ProgramFiles\ClassroomGuard\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
           Start-Sleep 3

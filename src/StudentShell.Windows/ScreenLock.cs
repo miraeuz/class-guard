@@ -12,15 +12,14 @@ namespace ClassroomGuard.StudentShell;
 public partial class MainWindow
 {
     private bool _screenLockConfirmed;
-    private bool _screenLocked = true; // startup gate until authenticated local service answers
+    private bool _screenLocked;
     private readonly List<LessonLockWindow> _lockWindows = new();
     private DispatcherTimer? _lockWatch;
     private string _displayLayout = "";
     private void StartScreenLock()
     {
-        EnsureLockWindows();
         _lockWatch = new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };
-        _lockWatch.Tick += (_,_) => { if(_screenLocked) EnsureLockWindows(); };
+        _lockWatch.Tick += (_,_) => { UpdateStrip(); if(_screenLocked) EnsureLockWindows(); };
         _lockWatch.Start();
         Application.Current.Exit += (_,_) => _lockWatch.Stop();
     }
@@ -50,7 +49,7 @@ public partial class MainWindow
             foreach(var window in old)window.Release();
             _displayLayout=layout;
         }
-        foreach(var window in _lockWindows) { window.SetConfirmed(_screenLockConfirmed); window.KeepVisible(); }
+        foreach(var window in _lockWindows) { window.SetConfirmed(_screenLockConfirmed,stripText.Text); window.KeepVisible(); }
         if(!_lockWindows.Any(w=>w.IsActive)) _lockWindows.FirstOrDefault()?.Activate();
     }
 }
@@ -85,7 +84,7 @@ internal sealed class LessonLockWindow : Window
         panel.Children.Add(Text("Darsga e’tibor bering",40,FontWeights.Bold));
         _message=Text("Agent holati tekshirilmoqda…",21,FontWeights.Normal);
         panel.Children.Add(_message);
-        panel.Children.Add(Text("O‘qituvchi ekranni ochguncha kuting.\nQayta ishga tushirish qulfni bekor qilmaydi.",17,FontWeights.Normal));
+        panel.Children.Add(Text("Vaqt tugasa yoki aloqa uzilsa, ekran avtomatik ochiladi.",17,FontWeights.Normal));
         panel.Children.Add(Text(Environment.MachineName+"  •  O‘quv mashg‘uloti",14,FontWeights.Normal));
         var help=new Button { Content="✋ Yordam so‘rash",Padding=new Thickness(16,8,16,8),Margin=new Thickness(0,12,0,0) };
         help.Click+=async (_,_)=> {help.IsEnabled=false;try {var r=await AgentPipeClient.SendAsync(new(){Action=ControlAction.RaiseHand});help.Content=r.Ok?"✋ So‘rov yuborildi":r.Message;}finally{help.IsEnabled=true;} };
@@ -119,7 +118,7 @@ internal sealed class LessonLockWindow : Window
     private static TextBlock Text(string value,double size,FontWeight weight,string font="Segoe UI") => new()
     { Text=value,FontSize=size,FontWeight=weight,FontFamily=new FontFamily(font),TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Margin=new Thickness(0,10,0,10) };
     private void Position()=>_positioned=SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),_bounds.X,_bounds.Y,_bounds.Width,_bounds.Height,0x0010|0x0040);
-    public void SetConfirmed(bool confirmed) => _message.Text=confirmed?"Kompyuter o‘qituvchi tomonidan qulflangan.":"Agent javobi kutilmoqda. Aloqa tiklanmasa, o‘qituvchiga murojaat qiling.";
+    public void SetConfirmed(bool confirmed,string details) => _message.Text=confirmed?details:"Agent javobi kutilmoqda. Aloqa tiklanmasa, o‘qituvchiga murojaat qiling.";
     public void KeepVisible() { if(!IsVisible)Show();if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Position(); }
     public void Release() { _released=true;Close(); }
 }

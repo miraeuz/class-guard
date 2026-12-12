@@ -40,3 +40,8 @@ dashboard-layout.json
 dist/
 installer/windows/redist/
 setup-*.log
+
+# Local controller credentials and audit records
+*.cer
+controller.identity*
+*.jsonl

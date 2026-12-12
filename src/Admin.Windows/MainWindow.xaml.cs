@@ -15,6 +15,10 @@ public partial class MainWindow : Window
 {
     private readonly AdminConfig _config = AdminConfig.Load();
     private Discovery? _discovery;
+    private LeaseClient? _leaseClient;
+    private readonly System.Security.Cryptography.X509Certificates.X509Certificate2 _identity =
+        ControllerIdentity.Open(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"ClassroomGuard"),
+            ProtectedStorage.ProtectUser,ProtectedStorage.RevealUser);
     private IAdminClient? _client;
     private SyncEngine? _sync;
     private ClassroomKey? _key;
@@ -35,7 +39,7 @@ public partial class MainWindow : Window
 
         _timer.Interval=TimeSpan.FromSeconds(4);
         _timer.Tick += async (_, _) => await PollAsync();
-        Closed += (_, _) => { _timer.Stop(); _displayTimer.Stop(); _discovery?.Dispose(); };
+        Closed += (_, _) => { _timer.Stop(); _displayTimer.Stop(); _leaseClient?.Dispose(); _identity.Dispose(); _discovery?.Dispose(); };
         _timer.Start();
         _displayTimer.Tick += (_,_) => RefreshMachines();
         _displayTimer.Start();
@@ -44,6 +48,7 @@ public partial class MainWindow : Window
 
     private void InitKeyAndServices()
     {
+        _leaseClient?.Dispose();
         _key=null;_client=null;_sync=null;
         if (!string.IsNullOrEmpty(_config.ClassroomKeyBase64))
         {
@@ -54,7 +59,8 @@ public partial class MainWindow : Window
         {
             KeyStatus.Text = "Kalit yuklangan";
             KeyStatus.SetResourceReference(TextBlock.ForegroundProperty,"Success");
-            _client = new AuditedAdminClient(new AdminClient(_key, _config.DevicePins),GetActivityJournal);
+            _leaseClient = new LeaseClient(new AdminClient(_key, _config.DevicePins, _identity)) { Seconds = _config.LeaseSeconds };
+            _client = new AuditedAdminClient(_leaseClient,GetActivityJournal);
             _sync = new SyncEngine(_client);
         }
         else
@@ -197,7 +203,8 @@ public partial class MainWindow : Window
         if(_busy || _polling){DashStatus.Text="Tekshiruv yoki buyruq davom etmoqda. Yakunlanishini kuting.";return;}
         if(_client is null || _discovery is null){DashStatus.Text="Avval Sozlamalarda sinf kalitini yuklang.";return;}
         var requested=_discovery.Machines.Where(m=>selectedOnly?_selected.Contains(EndpointKey(m)):MatchesGroup(m)).ToList();
-        var machines=requested.Where(CanTarget).ToList();
+        var snapshot=TargetSnapshot.Freeze(selectedOnly?"Tanlangan":(_activeGroup.Length>0?_activeGroup:"Butun sinf"),requested,CanTarget);
+        var machines=snapshot.Devices.ToList();
         var skipped=requested.Count-machines.Count;
         if(machines.Count==0){DashStatus.Text="Yuborish mumkin bo‘lgan PC yo‘q. Tafsilotlardan ulanish va ro‘yxatdan o‘tishni tekshiring.";return;}
         var label=command switch
@@ -208,11 +215,11 @@ public partial class MainWindow : Window
         };
         var note=command switch
         {
-            NetCommand.LockScreen=>"Qulf faqat o‘qituvchi ochganda yechiladi.",
+            NetCommand.LockScreen=>"Qulf 60 daqiqada yoki aloqa uzilganda avtomatik yechiladi.",
             NetCommand.PauseTests=>"Vaqt to‘xtaydi. Yangi testlarga ta’sir qilmaydi.",
             NetCommand.UnlockScreen=>"Ilova cheklovlari o‘zgarmaydi.",_=>""
         };
-        if(MessageBox.Show(this,$"{machines.Count} ta kompyuter. {skipped} ta qurilma o‘tkazib yuboriladi.\n"+string.Join(", ",machines.Select(StudentLabel))+"\n\n"+note+" Davom etasizmi?",label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show(this,$"{snapshot.Summary}.\n"+string.Join(", ",machines.Select(StudentLabel))+"\n\n"+note+" Davom etasizmi?",label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         _busy=true;RefreshMachines();
         try
         {
@@ -257,9 +264,12 @@ public partial class MainWindow : Window
         try
         {
             PolicyValidator.Validate(state);
-            if(MessageBox.Show("Barcha ro‘yxatdan o‘tgan kompyuterlarda qoidalar va testlar almashtirilsinmi? Aloqa tiklanganda qolgan kompyuterlar ham yangilanadi. Alohida biriktirilgan testlar bekor bo‘ladi va o‘quvchi rejimi yoqiladi.","Barcha kompyuterlarni yangilash",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            _sync.SetIntended(state);_busy=true;
-            var results=await _sync.PushAllAsync(_discovery.Machines.Where(m=>!m.IdentityConflict && DateTimeOffset.UtcNow-m.LastSeen<OfflineAfter && _config.DevicePins.ContainsKey(m.MachineId)));
+            var savedTargets=_config.DevicePins.Keys.ToArray();
+            var eligible=TargetSnapshot.Freeze("Butun sinf",_discovery.Machines,CanTarget);
+            if (!savedTargets.Any()) throw new InvalidOperationException("Qurilmalarni ulang.");
+            if(MessageBox.Show($"{savedTargets.Length} ta qurilma. Hozir {eligible.Devices.Length} ta, keyin {savedTargets.Length-eligible.Devices.Length} ta. Barcha ro‘yxatdan o‘tgan kompyuterlarda qoidalar va testlar almashtirilsinmi? Aloqa tiklanganda qolgan kompyuterlar ham yangilanadi. Alohida biriktirilgan testlar bekor bo‘ladi va o‘quvchi rejimi yoqiladi.","Barcha kompyuterlarni yangilash",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            _sync.SetDeviceIntended(savedTargets,state);_busy=true;
+            var results=await _sync.PushAllAsync(eligible.Devices);
             PushStatus.Text=$"Saqlandi. Ulangan kompyuterlardan {results.Count(r=>r.Ok)}/{results.Count} tasi yangilandi. Qolganlari navbatda.";
             ShowResults("Qoidalar",results);
         }
@@ -344,7 +354,7 @@ public partial class MainWindow : Window
     private void ShowResults(string title, IReadOnlyList<SyncEngine.PushResult> results)
     {
         var failures = results.Where(r => !r.Ok).ToList();
-        DashStatus.Text = $"{title}: {results.Count - failures.Count}/{results.Count} bajarildi";
+        DashStatus.Text = $"{title}: {results.Count - failures.Count}/{results.Count} ta javob olindi";
         if (failures.Count > 0)
         {
             var msg = string.Join("\n", failures.Select(f => $"{f.Machine.Name} ({f.Machine.Ip}): {f.Message}"));

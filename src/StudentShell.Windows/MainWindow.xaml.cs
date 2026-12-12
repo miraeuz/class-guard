@@ -59,6 +59,7 @@ public partial class MainWindow : Window
             var resp=await AgentPipeClient.SendAsync(new ControlRequest{Action=ControlAction.GetStatus},timeoutMs:3000);
             if(resp.Ok && resp.Health is not null)
             {
+                UpdateNotices(resp.Health);
                 ApplyScreenLock(resp.Health.ScreenLocked);
                 if(resp.Health.ScreenLocked && !string.IsNullOrEmpty(resp.Health.ScreenLockToken))
                     await AgentPipeClient.SendAsync(new ControlRequest { Action=ControlAction.ReportScreenCover,ScreenLockToken=resp.Health.ScreenLockToken,ScreenCovered=_lockWindows.Count>0 && _lockWindows.All(w=>w.CoverageReady),MonitorCount=_lockWindows.Count },timeoutMs:1500);
@@ -380,7 +381,7 @@ public partial class MainWindow : Window
     {
         var cls=TestClassBox.SelectedItem as string;var sub=TestSubjectBox.SelectedItem as string;
         var items=_allTests.Where(t=>(string.IsNullOrEmpty(cls)||cls=="—"||t.ClassName==cls)&&(string.IsNullOrEmpty(sub)||sub=="—"||t.Subject==sub)).ToList();
-        TestListBox.ItemsSource=items.Select(t=>$"{t.Title}  ·  {t.ClassName}  ·  {t.Subject}\n{t.Questions.Count} savol  ·  {(t.TimeLimitMinutes>0?t.TimeLimitMinutes+" daqiqa":"vaqt cheklanmagan")}").ToList();TestListBox.Tag=items;
+        TestListBox.ItemsSource=items.Select(t=>$"{t.Title}  ·  {t.ClassName}  ·  {t.Subject}\n{t.QuestionCount} savol  ·  {(t.TimeLimitMinutes>0?t.TimeLimitMinutes+" daqiqa":"vaqt cheklanmagan")}").ToList();TestListBox.Tag=items;
         TestsEmptyHint.Text=_allTests.Count==0?"Hali test biriktirilmagan. O‘qituvchidan so‘rang va yangilang.":"Bu sinf yoki fan uchun test topilmadi.";
         TestsEmptyHint.Visibility=items.Count==0?Visibility.Visible:Visibility.Collapsed;
         if(items.Count==1)TestListBox.SelectedIndex=0;
