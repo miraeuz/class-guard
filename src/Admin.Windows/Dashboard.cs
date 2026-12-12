@@ -21,8 +21,8 @@ public partial class MainWindow
         if(!IsOnline(m))return "Aloqa uzilgan · oxirgi holat";
         if(!_config.DevicePins.ContainsKey(m.MachineId))return "Ro‘yxatdan o‘tkazish kerak";
         if(!string.IsNullOrEmpty(m.LastContactError))return "Ulanish / buyruq xatosi";
-        if(!CanTarget(m))return "Tekshirish kutilmoqda";
-        if(m.Health?.ScreenLocked==true)return IsCoverFresh(m)?$"Ekran yopilgan · {m.Health.ScreenMonitorCount} monitor":"Qulf saqlangan · ekran tasdig‘i yo‘q";
+        if(!CanTarget(m))return "Tekshirilmagan · Unverified";
+        if(m.Health?.ScreenLocked==true)return IsCoverFresh(m)?$"Ekran yopilgan · {m.Health.ScreenMonitorCount} monitor":m.Health.ScreenCoverReportedAt is null?"Qulf saqlangan · tasdiq kutilmoqda":"Ekran tasdig‘i eskirgan";
         return m.ReportedState?.StudentModeActive==true?"Ekran ochiq · ilova cheklovlari faol":"Ekran ochiq · vaqtinchalik ruxsat";
     }
     private void InitializeDashboard()
@@ -49,10 +49,12 @@ public partial class MainWindow
     {
         var width=Math.Max(240,MachineHost.ActualWidth);
         if(_layout.Seating)return Math.Max(220,Math.Floor(width/_layout.Columns)-12);
-        return Math.Max(228,Math.Floor(width/Math.Max(1,(int)(width/260)))-12);
+        var size=TileSize.SelectedIndex switch { 0=>216,2=>360,3=>width,_=>280 };
+        return Math.Max(200,Math.Floor(width/Math.Max(1,(int)(width/size)))-12);
     }
     private void RenderMachines(List<MachineInfo> machines)
     {
+        if (!_layout.Seating) { UpdateTiles(machines); return; }
         var signature=$"{Math.Round(CardWidth())}|{_busy}|{_layout.Seating}|{_layout.Columns}|"+string.Join(";",machines.Select(m=>$"{EndpointKey(m)}:{StudentLabel(m)}:{DescribeStatus(m)}:{m.Health?.HelpRequested}:{m.Health?.PendingReports}:{m.ReportedState?.PolicyId}:{_sync?.ForDevice(m.MachineId)?.PolicyId}:{m.Health?.PausedTests}:{m.Health?.LessonId}"))+string.Join(";",_layout.Seats.OrderBy(x=>x.Key));
         if(signature==_renderKey)return;
         _renderKey=signature;MachinePanel.Children.Clear();
@@ -98,7 +100,7 @@ public partial class MainWindow
     private void OnSelectVisible(object sender,RoutedEventArgs e)
     {
         var query=MachineSearch.Text.Trim();
-        foreach(var m in _discovery?.Machines??Array.Empty<MachineInfo>())if(MatchesGroup(m) && ($"{StudentLabel(m)} {m.Ip} {m.MachineId}").Contains(query,StringComparison.OrdinalIgnoreCase))_selected.Add(EndpointKey(m));
+        foreach(var m in _discovery?.Machines??Array.Empty<MachineInfo>())if(FilterMatches(m) && MatchesGroup(m) && ($"{StudentLabel(m)} {m.Ip} {m.MachineId}").Contains(query,StringComparison.OrdinalIgnoreCase))_selected.Add(EndpointKey(m));
         _renderKey="";RefreshMachines();
     }
     private void OnClearSelection(object sender,RoutedEventArgs e){_selected.Clear();_renderKey="";RefreshMachines();}

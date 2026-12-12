@@ -15,7 +15,7 @@ public partial class MainWindow
         AdminSidebarColumn.Width=new GridLength(_sidebarCollapsed?76:216);
         AdminSidebarBrand.Visibility=AdminSidebarFooter.Visibility=_sidebarCollapsed?Visibility.Collapsed:Visibility.Visible;
         UpdateThemeButton();
-        foreach(var button in new[]{NavDash,NavBank,NavResults,NavPush,NavSettings})
+        foreach(var button in new[]{NavDash,NavBank,NavResults,NavPush,NavSettings,NavActions,NavMessages,NavDevices,NavHistory})
         {
             if(button.Content is not StackPanel panel || panel.Children.Count<2)continue;
             var label=(TextBlock)panel.Children[1];button.ToolTip=label.Text;label.Visibility=_sidebarCollapsed?Visibility.Collapsed:Visibility.Visible;

@@ -52,5 +52,16 @@ public sealed class LeaseClient : IAdminClient, IDisposable
         return response;
     }
 
+    public IReadOnlyList<(MachineInfo Device, string[] Ids)> Owned() =>
+        active.Values.GroupBy(entry=>entry.Device.MachineId)
+            .Select(group=>(group.First().Device.Snapshot(),group.Select(entry=>entry.Id).Distinct().ToArray())).ToList();
+
+    // Once Stop is requested, never renew that frozen set even if a PC is offline.
+    public void StopRenewing(string deviceId, string[] ids)
+    {
+        foreach(var entry in active.Where(p=>p.Key.Device==deviceId && ids.Contains(p.Value.Id)))
+            active.TryRemove(entry);
+    }
+
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
 }

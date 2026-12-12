@@ -18,6 +18,7 @@ public sealed class Worker : BackgroundService
     private readonly PolicyStore _store;
     private readonly ScreenLockStore _screenLock;
     private readonly LessonStore _lessons;
+    private Announcement? _notice;
     private DateTimeOffset? _helpAt;
     private int _helpSession=-1;
     private string _helpUser="";
@@ -157,6 +158,21 @@ public sealed class Worker : BackgroundService
             _sessions.Expire();
             switch(r.Command)
             {
+                case NetCommand.Announce:
+                    if (string.IsNullOrWhiteSpace(r.Announcement) || r.Announcement.Length>280 || r.Announcement.Any(char.IsControl))
+                        return NetResponse.Fail("1–280 belgidan iborat xabar kiriting.");
+                    _notice=new(r.OperationId,name,r.Announcement.Trim(),DateTimeOffset.UtcNow.AddMinutes(1));
+                    var notice=Status();
+                    notice.Message="Xizmat qabul qildi. O‘qilganligi tasdiqlanmagan.";
+                    return notice;
+                case NetCommand.StopOwned:
+                    var count = _sessions.StopOwned(owner,r.Renew);
+                    Reconcile();
+                    var stopped = Status();
+                    stopped.Ok = count > 0 && _health.Healthy;
+                    stopped.Message = count == 0 ? "Sessiya o‘zgargan. Yangilang." :
+                        stopped.Ok ? "Xizmat cheklovni olib tashladi." : "Tiklash tasdiqlanmadi.";
+                    return stopped;
                 case NetCommand.Heartbeat:
                     _sessions.Heartbeat(owner,r.Renew);
                     return NetResponse.Success();
@@ -216,11 +232,13 @@ public sealed class Worker : BackgroundService
                     return new(){Ok=true,Message="Restrictions restored. Stop/remove service within 5 minutes; a restart resumes protection.",Health=restored};
                 default:return NetResponse.Fail("Unsupported command.");
             }
-            Reconcile();var response=Status();response.Ok=_health.Healthy;response.Message=_health.Healthy?"Applied and verified; reactive controls are not a security sandbox.":"Partial failure: inspect control health.";return response;
+            Reconcile();var response=Status();response.Ok=_health.Healthy;response.Message=_health.Healthy?"Xizmat qabul qildi. Ilova filtri faqat ziddiyatlarni aniqlaydi.":"Qisman bajarildi. Qurilma holatini tekshiring.";return response;
         }
     }
     private NetResponse Status()
     {
+        if (_notice?.Until<=DateTimeOffset.UtcNow) _notice=null;
+        _health.Notice=_notice;
         _health.Sessions=_sessions.Notices();
         _health.LessonId=_lessons.Active?.Id;_health.LessonTitle=_lessons.Active?.Title;_health.LessonGroup=_lessons.Active?.Group;
         _health.PendingReports=_attempts.PendingReports;

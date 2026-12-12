@@ -1,4 +1,4 @@
-name: Stage 0 build and test
+name: ClassroomGuard build and test
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -29,6 +29,26 @@ jobs:
       - run: dotnet run --no-build -c Release --project tests/ClassroomGuard.Tests
       - run: dotnet run --no-build -c Release --project tests/Migration.Tests
       - run: dotnet run --no-build -c Release --project tests/Desktop.Tests
+      - name: Exercise the Windows console with 40 synthetic devices
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:LOCALAPPDATA ClassroomGuard
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          foreach ($theme in @('light','dark')) {
+            Set-Content (Join-Path $folder 'Admin-theme.txt') $theme
+            dotnet run --no-build -c Release --project src/Admin.Windows -- --ui-smoke
+            if ($LASTEXITCODE -ne 0) {
+              if (Test-Path ui-smoke-error.txt) { Get-Content ui-smoke-error.txt }
+              throw "Console check failed in $theme"
+            }
+          }
+          if ((Get-ChildItem ui-checks/*.png).Count -ne 4) { throw 'Missing theme captures' }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: classroom-sample-screens
+          path: ui-checks/
       - run: python tests/night/native.py
       - run: npm ci --ignore-scripts
       - if: runner.os == 'Linux'

@@ -1,8 +1,10 @@
 namespace ClassroomGuard.Core.Models;
 public sealed record EnforcerHealth(string Name, bool Ok, string Detail);
+public sealed record Announcement(string Id, string Teacher, string Text, DateTimeOffset Until);
 public sealed class AgentHealth
 {
     public List<ClassroomGuard.Core.Sessions.SessionNotice> Sessions { get; set; } = new();
+    public Announcement? Notice { get; set; }
     public string? LessonId { get; set; }
     public string? LessonTitle { get; set; }
     public string? LessonGroup { get; set; }

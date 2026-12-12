@@ -13,7 +13,7 @@ namespace ClassroomGuard.Core.Ipc;
 public enum ControlAction
 {
     GetStatus,
-    EnableStudentMode,   // no auth required (restricting is always allowed)
+    EnableStudentMode,   // requires teacher credentials or an elevated caller
     DisableStudentMode,  // requires teacher credential
     SetState,            // replace intended state (Phase-2 admin will use the TLS path)
     Uninstall,           // requires teacher credential; triggers full revert

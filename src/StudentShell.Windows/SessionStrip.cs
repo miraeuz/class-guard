@@ -10,12 +10,14 @@ public partial class MainWindow
     private Window? strip;
     private readonly TextBlock stripText=new() { Margin=new Thickness(16,8,16,8), FontSize=15, TextWrapping=TextWrapping.Wrap };
     private List<SessionNotice> notices = new();
+    private Announcement? announcement;
     private long lastAgentReply = Environment.TickCount64;
 
     private void UpdateNotices(AgentHealth health)
     {
         lastAgentReply=Environment.TickCount64;
         notices=health.Sessions;
+        announcement=health.Notice;
         UpdateStrip();
     }
 
@@ -26,6 +28,7 @@ public partial class MainWindow
         {
             if (_screenLocked) ApplyScreenLock(false);
             notices.Clear();
+            announcement=null;
         }
         var lines=notices.Where(n=>n.RemainingSeconds>age).Select(n=>
         {
@@ -38,6 +41,8 @@ public partial class MainWindow
             return $"{label} · {n.Teacher} · {time:hh\\:mm\\:ss}";
         });
         stripText.Text=string.Join("   |   ",lines);
+        if (announcement is { } msg && msg.Until>DateTimeOffset.UtcNow)
+            stripText.Text+= (stripText.Text.Length>0?"\n":"")+$"{msg.Teacher}  ·  {msg.Text}";
         if (stripText.Text.Length==0) { strip?.Hide(); return; }
         if (strip==null)
         {

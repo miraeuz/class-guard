@@ -69,6 +69,13 @@ public sealed class SessionCoordinator
         return true;
     }
 
+    public int StopOwned(string owner, IReadOnlyCollection<string> snapshot)
+    {
+        var matches = active.Values.Where(l => l.Owner == owner && snapshot.Contains(l.Id)).ToArray();
+        foreach (var lease in matches) Release(lease);
+        return matches.Length;
+    }
+
     public void Expire()
     {
         foreach (var lease in active.Values.ToArray())

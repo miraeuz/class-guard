@@ -26,7 +26,7 @@ public enum NetCommand
     LockScreen,
     UnlockScreen,
     BeginLesson, EndLesson, AcknowledgeHelp, PauseTests, ResumeTests,
-    FetchReport, ConfirmReport, Heartbeat,
+    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce,
 }
 
 public sealed class NetRequest
@@ -36,6 +36,7 @@ public sealed class NetRequest
     public string Signature { get; set; } = "";
     public string TargetId { get; set; } = "";
     public string OperationId { get; set; } = Guid.NewGuid().ToString("N");
+    public string? Announcement { get; set; }
     public int LeaseSeconds { get; set; } = 90;
     public int DurationMinutes { get; set; } = 60;
     public List<string> Renew { get; set; } = new();

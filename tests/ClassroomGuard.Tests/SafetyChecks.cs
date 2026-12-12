@@ -48,6 +48,10 @@ internal static class SafetyChecks
         lease=Next() with { Deadline=clock.Wall.AddSeconds(40) };
         sessions.Start(lease,()=>restricted=true);clock.Wall=clock.Wall.AddHours(-1);clock.Advance(40);sessions.Expire();
         check(!restricted,"Clock changes cannot extend the duration");
+        lease=Next();
+        sessions.Start(lease,()=>restricted=true);
+        check(sessions.StopOwned("a",new[]{"old"})==0 && sessions.StopOwned("b",new[]{lease.Id})==0 && restricted,"Bulk stop ignores stale and foreign leases");
+        check(sessions.StopOwned("a",new[]{lease.Id})==1 && !restricted,"Bulk stop clears only the frozen lease");
         var observer=new Controller("id","sample",ControllerRole.Observer);
         check(observer.MaySend(NetCommand.GetStatus) && !observer.MaySend(NetCommand.LockScreen) && !observer.MaySend(NetCommand.FetchReport),"Observer is read-only");
         check(!(observer with { Role=ControllerRole.Teacher }).MaySend(NetCommand.Uninstall),"Teacher cannot uninstall");

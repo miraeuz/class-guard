@@ -34,14 +34,13 @@
                             <TextBlock Text="Sinf" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="NavBank" Style="{StaticResource NavBtn}" Click="OnNav"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Testlar bazasi"/></StackPanel></Button>
-                    <Button x:Name="NavResults" Style="{StaticResource NavBtn}" Click="OnNav"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Natijalar"/></StackPanel></Button>
-                    <Button x:Name="NavPush" Style="{StaticResource NavBtn}" Click="OnNav">
-                        <StackPanel Orientation="Horizontal">
-                            <ContentControl Template="{StaticResource IconPush}" Width="16" Height="16" Margin="0,0,10,0"/>
-                            <TextBlock Text="Qoidalar" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
+                    <Button x:Name="NavActions" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Amallar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Amallar"/></StackPanel></Button>
+                    <Button x:Name="NavBank" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Imtihon va testlar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Imtihon va testlar"/></StackPanel></Button>
+                    <Button x:Name="NavPush" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Ilova va saytlar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Ilova va saytlar"/></StackPanel></Button>
+                    <Button x:Name="NavMessages" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Xabarlar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8BD;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Xabarlar"/></StackPanel></Button>
+                    <Button x:Name="NavResults" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Natijalar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Natijalar"/></StackPanel></Button>
+                    <Button x:Name="NavDevices" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Qurilmalar"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Qurilmalar"/></StackPanel></Button>
+                    <Button x:Name="NavHistory" Style="{StaticResource NavBtn}" Click="OnNav" AutomationProperties.Name="Faoliyat"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="Faoliyat"/></StackPanel></Button>
                     <Button x:Name="NavSettings" Style="{StaticResource NavBtn}" Click="OnNav">
                         <StackPanel Orientation="Horizontal">
                             <ContentControl Template="{StaticResource IconSettings}" Width="16" Height="16" Margin="0,0,10,0"/>
@@ -53,19 +52,39 @@
         </Border>
 
         
-        <Grid Grid.Column="1" Margin="28,24">
-
-            
-            <DockPanel x:Name="PageDash"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                    <TextBlock Text="{Binding Text, ElementName=DashStatus}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
-                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel><TextBlock Text="Sinf boshqaruvi" Style="{StaticResource H1}"/><TextBlock Text="Kompyuterni belgilang, so‘ng test yoki buyruqni tanlang." TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,5,0,0"/></StackPanel>
-                        <Button Grid.Column="1" Content="↻ Yangilash" Style="{StaticResource BtnSecondary}" Click="OnRefresh"/>
-                    </Grid>
-                    <Border Background="{DynamicResource HeroGradient}" CornerRadius="18" Padding="16" Margin="0,16,0,12">
-                        <StackPanel><TextBlock x:Name="MachineCount" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="OverviewText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel>
-                    </Border>
+        <DockPanel Grid.Column="1" Margin="20,12,20,8">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <WrapPanel>
+                    <ComboBox x:Name="ScopeBox" Width="134" SelectedIndex="0" SelectionChanged="OnLayoutChange" Margin="0,0,8,0" AutomationProperties.Name="Buyruq doirasi"><ComboBoxItem Content="Tanlangan"/><ComboBoxItem Content="Guruh"/><ComboBoxItem Content="Butun sinf"/></ComboBox>
+                    <ComboBox x:Name="GroupSelector" Width="148" Margin="0,0,10,0" SelectionChanged="OnGroupChanged" ToolTip="Guruhni tanlang"/><TextBlock Text="Qidirish" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="MachineSearch" Width="160" TextChanged="OnMachineSearch" ToolTip="PC nomi, IP yoki ID bo‘yicha qidirish" AutomationProperties.Name="Kompyuterlarni qidirish" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="HealthLabel" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"/>
+                    <Button Content="Ctrl + K" Style="{StaticResource BtnSecondary}" Click="OnPalette" AutomationProperties.Name="Amal qidirish"/>
+                </WrapPanel>
+                <WrapPanel x:Name="QuickBar"/>
+                <Border x:Name="SessionBar" Background="{DynamicResource WarningSoft}" CornerRadius="8" Padding="12,4" Visibility="Collapsed">
+                    <DockPanel><Button DockPanel.Dock="Right" Content="Mening sessiyalarimni to‘xtatish" x:Name="StopSessions" Click="OnStopSessions" Style="{StaticResource BtnSecondary}"/>
+                    <TextBlock x:Name="SessionSummary" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Warning}"/></DockPanel>
+                </Border>
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom">
+                <Button DockPanel.Dock="Right" Content="Javoblar" Click="ShowOperations" Style="{StaticResource BtnSecondary}"/>
+                <TextBlock Text="{Binding Text, ElementName=DashStatus}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <Border DockPanel.Dock="Bottom" x:Name="OperationPanel" Visibility="Collapsed" Background="{DynamicResource BgCard}" Padding="12" CornerRadius="12" MaxHeight="220">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Top">
+                        <Button Content="Xatolarni qayta urinish" Style="{StaticResource BtnSecondary}" Click="RetryOperations" x:Name="RetryButton" IsEnabled="False"/>
+                        <Button Content="Tafsilotlarni nusxalash" Style="{StaticResource BtnSecondary}" Click="CopyOperations"/>
+                        <Button Content="Yopish" Style="{StaticResource BtnSecondary}" Click="HideOperations"/>
+                    </WrapPanel>
+                    <ListBox x:Name="OperationList" Background="{DynamicResource BgCard}" Foreground="{DynamicResource Text}" BorderThickness="0" AutomationProperties.Name="Qurilma javoblari"/>
+                </DockPanel>
+            </Border>
+            <Grid>
+            <ScrollViewer x:Name="PageActions" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Amallar" Style="{StaticResource H1}"/>
+                    <TextBlock Text="Guruh amallari" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
                     <WrapPanel>
                         <Button Content="Testlar bazasi" Click="OpenBank" Style="{StaticResource BtnPrimary}"/>
                         <Button Content="Guruhni qulflash" Style="{StaticResource BtnSecondary}" Click="OnScreenLockAll"/>
@@ -73,8 +92,45 @@
                         <Button Content="Faoliyat tarixi" Click="OnActivityHistory" Style="{StaticResource BtnSecondary}"/>
                         <Expander Header="Ilova cheklovlari" Margin="8"><WrapPanel><Button Content="Barchasini cheklash" Click="OnLockAll" Style="{StaticResource BtnSecondary}"/><Button Content="30 daqiqa ruxsat" Click="OnUnlockAll" Style="{StaticResource BtnSecondary}"/></WrapPanel></Expander>
                     </WrapPanel>
+
+                    <TextBlock Text="Saqlangan xabarlar" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                    <StackPanel x:Name="SavedActions"/>
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="PageMessages" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Xabarlar" Style="{StaticResource H1}"/>
+                    <TextBlock Text="Xabar o‘quvchi ekranida bir daqiqa turadi. Shaxsiy ma’lumot yozmang." TextWrapping="Wrap" Margin="0,12"/>
+                    <TextBox x:Name="AnnouncementText" MaxLength="280" TextWrapping="Wrap" MinHeight="88" AutomationProperties.Name="Xabar matni"/>
+                    <WrapPanel Margin="0,8"><Button Content="Yuborish" Style="{StaticResource BtnPrimary}" Click="OnSendNotice"/><Button Content="Namuna saqlash" Style="{StaticResource BtnSecondary}" Click="SaveMessage"/></WrapPanel>
+                    <TextBlock Text="Yordam so‘rovlari" FontSize="18" FontWeight="SemiBold" Margin="0,16"/>
+                    <StackPanel x:Name="HelpQueue"/>
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="PageDevices" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Qurilmalar va ulanish" Style="{StaticResource H1}"/>
+                    <TextBlock x:Name="FirstStep" TextWrapping="Wrap" Margin="0,12"/>
+                    <WrapPanel><Button Content="Sozlamalarni ochish" Click="GoSettings" Style="{StaticResource BtnPrimary}"/><Button Content="Tekshirish" Click="OnRefresh" Style="{StaticResource BtnSecondary}"/></WrapPanel>
+                    <TextBox x:Name="DeviceList" IsReadOnly="True" TextWrapping="Wrap" Background="{DynamicResource BgCard}" Margin="0,12" AutomationProperties.Name="Qurilmalar holati"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            
+            <DockPanel x:Name="PageDash"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="Sinf boshqaruvi" Style="{StaticResource H1}"/><TextBlock Text="Kompyuterni belgilang, so‘ng test yoki buyruqni tanlang." TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,5,0,0"/></StackPanel>
+                        <Button Grid.Column="1" Content="↻ Yangilash" Style="{StaticResource BtnSecondary}" Click="OnRefresh"/>
+                    </Grid>
+                    <Border Background="{DynamicResource HeroGradient}" CornerRadius="12" Padding="16" Margin="0,8,0,8">
+                        <StackPanel><TextBlock x:Name="MachineCount" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="OverviewText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel>
+                    </Border>
                     <WrapPanel Margin="0,10,0,0">
-                        <ComboBox x:Name="GroupSelector" Width="180" Margin="0,0,10,0" SelectionChanged="OnGroupChanged" ToolTip="Guruhni tanlang"/><TextBlock Text="Qidirish" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="MachineSearch" Width="200" TextChanged="OnMachineSearch" ToolTip="PC nomi, IP yoki ID bo‘yicha qidirish" AutomationProperties.Name="Kompyuterlarni qidirish" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="TileSize" AutomationProperties.Name="Ko‘rinish" Width="126" SelectedIndex="1" SelectionChanged="OnLayoutChange" Margin="0,0,8,0"><ComboBoxItem Content="S · Ixcham"/><ComboBoxItem Content="M · Oddiy"/><ComboBoxItem Content="L · Katta"/><ComboBoxItem Content="Ro‘yxat"/></ComboBox>
+                        <ComboBox x:Name="TileFilter" AutomationProperties.Name="Holat" Width="148" SelectedIndex="0" SelectionChanged="OnLayoutChange" Margin="0,0,8,0"><ComboBoxItem Content="Barcha holatlar"/><ComboBoxItem Content="Ulangan"/><ComboBoxItem Content="Uzilgan"/><ComboBoxItem Content="Tekshirilmagan"/><ComboBoxItem Content="Yordam"/></ComboBox>
+                        <ComboBox x:Name="TileSort" AutomationProperties.Name="Tartib" Width="148" SelectedIndex="0" SelectionChanged="OnLayoutChange" Margin="0,0,12,0"><ComboBoxItem Content="Ism bo‘yicha"/><ComboBoxItem Content="Yordam avval"/><ComboBoxItem Content="Aloqa vaqti"/></ComboBox>
                         <CheckBox x:Name="SeatingToggle" Content="O‘tirish rejasi" VerticalAlignment="Center" Click="OnViewChanged" Margin="0,0,12,0"/>
                         <TextBlock Text="Ustunlar:" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <ComboBox x:Name="SeatColumns" Width="65" SelectedIndex="2" SelectionChanged="OnColumnsChanged"><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/><ComboBoxItem Content="4"/><ComboBoxItem Content="5"/><ComboBoxItem Content="6"/></ComboBox>
@@ -243,6 +299,9 @@
                             <TextBox x:Name="TgChat"/>
                             <TextBlock Text="UDP port" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
                             <TextBox x:Name="PortBox" Width="120" HorizontalAlignment="Left"/>
+                            <TextBlock Text="Aloqa uzilgandan so‘ng cheklovlarni bekor qilish · 30–300 soniya" TextWrapping="Wrap" Margin="0,16,0,4"/>
+                            <TextBox x:Name="LeaseBox" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="Bekor qilish vaqti"/>
+                            <TextBlock Text="Ruxsatlar · O‘quvchi kompyuterida administrator sertifikatga kuzatuvchi, o‘qituvchi yoki administrator huquqini beradi. Yangilashdan oldin ma’lumotlarni zaxiralang." TextWrapping="Wrap" Margin="0,12"/>
                             <WrapPanel Margin="0,14,0,0">
                                 <Button Content="Saqlash" Style="{StaticResource BtnPrimary}" Click="OnSaveSettings"/>
                                 <Button Content="Telegramni sinash" Click="TestTelegram" Style="{StaticResource BtnSecondary}"/><TextBlock x:Name="SettingsStatus" TextWrapping="Wrap" Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="12,0,0,0"/>
@@ -251,6 +310,7 @@
                     </Border>
                 </StackPanel>
             </ScrollViewer>
-        </Grid>
+            </Grid>
+        </DockPanel>
     </Grid>
 </Window>
