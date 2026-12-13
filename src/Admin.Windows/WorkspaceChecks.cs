@@ -33,14 +33,17 @@ public partial class MainWindow
             // Detach from the CI desktop so the 1024px virtual screen cannot clip a wider sample.
             var content=(FrameworkElement)Content;
             Content=null;
+            UpdateLayout();
+            var host=new Border { Child=content };
+            host.SetResourceReference(BackgroundProperty,"BgApp");
             foreach(var width in new[]{1366,960})
             {
                 Width=width;Height=820;
                 void ArrangeSample()
                 {
-                    content.Measure(new Size(width,820));
-                    content.Arrange(new Rect(0,0,width,820));
-                    content.UpdateLayout();
+                    host.Measure(new Size(width,820));
+                    host.Arrange(new Rect(0,0,width,820));
+                    host.UpdateLayout();
                 }
                 content.Width=width;
                 content.Height=820;
@@ -59,7 +62,9 @@ public partial class MainWindow
                         var bitmap=new RenderTargetBitmap(width,820,96,96,System.Windows.Media.PixelFormats.Pbgra32);
                         HealthLabel.Text=$"{sample.Count(CanTarget)}/40 tayyor";
                         ArrangeSample();
-                        bitmap.Render(content);
+                        if (content.ActualWidth!=width || content.ActualHeight!=820 || MachinePanel.ActualWidth<width-320)
+                            throw new InvalidOperationException($"Sample layout failed: {content.ActualWidth}, {content.ActualHeight}, {MachinePanel.ActualWidth}");
+                        bitmap.Render(host);
                         var corner=new byte[4];
                         bitmap.CopyPixels(new Int32Rect(width-2,818,1,1),corner,4,0);
                         if(corner[3]<250)throw new InvalidOperationException("Sample is clipped");
