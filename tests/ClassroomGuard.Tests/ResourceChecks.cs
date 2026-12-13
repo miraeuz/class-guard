@@ -32,5 +32,9 @@ internal static class ResourceChecks
         check(queue.Complete(id,"Launched") && !queue.Complete(id,"Fallback") && Load().Find(id)?.Status=="Launched","Durable launch receipt");
         id=Guid.NewGuid().ToString("N");queue.Enqueue(id,"SAMPLE",link);
         check(queue.Claim(_=>false)==null && queue.Find(id)?.Status=="Blocked","Recheck after policy change");
+        var pendingId=Guid.NewGuid().ToString("N");
+        queue.Enqueue(pendingId,"SAMPLE",link);
+        var rebooted=Load();
+        check(rebooted.Enqueue(pendingId,"SAMPLE",link).Status=="Expired" && rebooted.Claim(_=>true)==null,"Queued link expires on reboot");
     }
 }

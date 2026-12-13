@@ -2,7 +2,8 @@
   <PropertyGroup>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Authors>Muhammadiev Jahongirxon</Authors>
-    <Version>1.3.0-alpha.0</Version>
+    <Version>1.3.0-alpha.1</Version>
+    <Version Condition="'$(CG_RELEASE_VERSION)' != ''">$(CG_RELEASE_VERSION)</Version>
     <Deterministic>true</Deterministic>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

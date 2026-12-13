@@ -65,6 +65,10 @@ public partial class MainWindow
                         if (content.ActualWidth!=width || content.ActualHeight!=820 || MachinePanel.ActualWidth<width-320)
                             throw new InvalidOperationException($"Sample layout failed: {content.ActualWidth}, {content.ActualHeight}, {MachinePanel.ActualWidth}");
                         bitmap.Render(host);
+                        if (MachineCount.Foreground is not System.Windows.Media.SolidColorBrush heading ||
+                            heading.Color!=((System.Windows.Media.SolidColorBrush)FindResource("Text")).Color ||
+                            SelectionText.Foreground is not System.Windows.Media.SolidColorBrush selected || selected.Color!=heading.Color)
+                            throw new InvalidOperationException("Workspace lost its theme foreground.");
                         var corner=new byte[4];
                         bitmap.CopyPixels(new Int32Rect(width-2,818,1,1),corner,4,0);
                         if(corner[3]<250)throw new InvalidOperationException("Sample is clipped");

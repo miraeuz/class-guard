@@ -91,8 +91,20 @@ public sealed class LinkQueue
     {
         file=new(path,()=>throw new InvalidDataException("Cannot verify link receipts."),log);
         rows=File.Exists(path)?file.Load():new();
+        // URLs are intentionally held in memory only. A restart cannot recover queued targets.
+        var missing=rows.Values.Where(r=>r.Status=="Queued").ToArray();
+        foreach(var r in missing)rows[r.Id]=r with {Status="Expired"};
+        if(missing.Length>0)file.Save(rows);
     }
-    public LinkReceipt? Last=>rows.Values.LastOrDefault();
+    private void Expire()
+    {
+        foreach(var entry in pending.Values.Where(x=>x.Until<=DateTimeOffset.UtcNow).ToArray())
+        {
+            Save(entry.Id,"Expired");
+            pending.Remove(entry.Id);
+        }
+    }
+    public LinkReceipt? Last {get{Expire();return rows.Values.LastOrDefault();}}
     public LinkReceipt? Find(string id)=>rows.GetValueOrDefault(id);
     private LinkReceipt Save(string id,string status)
     {
@@ -103,6 +115,7 @@ public sealed class LinkQueue
     }
     public LinkReceipt Enqueue(string id,string sender,ResourceLink link)
     {
+        Expire();
         if(rows.TryGetValue(id,out var prior))return prior;
         if(!Guid.TryParseExact(id,"N",out _)||!ResourcePolicy.TryUrl(link.Url,out _)||!Enum.IsDefined(link.Browser))throw new ArgumentException("Invalid link");
         if(rows.Count>=10000)throw new InvalidOperationException("Archive receipts with IT before sending new links.");
@@ -112,6 +125,7 @@ public sealed class LinkQueue
     }
     public LinkTicket? Claim(Func<ResourceLink,bool> allowed)
     {
+        Expire();
         foreach(var pair in pending.ToArray())
         {
             var ticket=pair.Value;
