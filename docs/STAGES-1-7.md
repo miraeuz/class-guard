@@ -259,3 +259,17 @@ For future work use git add with the paths in the corresponding section, review 
 - `tests/ClassroomGuard.Tests/LinuxServiceChecks.cs`
 - `tests/ClassroomGuard.Tests/Program.cs`
 - `tests/install-linux.sh`
+
+### Secure Windows account creation during Stage 5 verification
+
+Windows setup previously created missing local users without passwords. The wizard now requires a separate password to create a user. Existing account setup leaves the password unchanged. For silent deployment provision a standard account ahead of time. Run the Windows workflow on disposable hosted runners for the account and installer checks. Verify the interactive wizard separately. If setup fails after creating an account, inspect the account and any files before deciding whether to keep it. Do not restore the passwordless creation path during rollback.
+
+- `.github/workflows/build.yml`
+- `CHANGELOG.md`
+- `docs/DEPLOYMENT.md`
+- `docs/STAGES-1-7.md`
+- `installer/windows/ClassroomGuard.iss`
+- `scripts/install.ps1`
+- `scripts/setup-common.ps1`
+- `src/Admin.Windows/MainWindow.xaml` (whitespace)
+- `tests/install-accounts.ps1`

@@ -104,6 +104,10 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Test protected student account setup on a disposable PC
+        shell: powershell
+        run: ./tests/install-accounts.ps1
+
       - name: Build + regression checks + self-contained publish
         shell: pwsh
         run: |
@@ -138,11 +142,13 @@ jobs:
             }
           }
           trap { Write-Host "::error title=student::$($_.Exception.Message)"; Report 'student'; exit 1 }
+          $before = Get-LocalUser cgstudent
           $p = Start-Process dist/ClassroomGuard-Setup.exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ROLE=student','/CODE=ci-classroom-pass','/TEACHERPASS=sample-recovery-only-22','/STUDENTUSER=cgstudent','/LOG=setup-student.log'
           Get-Content "$env:ProgramData\ClassroomGuard-setup-error.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Get-Content setup-student.log -Tail 60; Get-Content "$env:ProgramData\ClassroomGuard-setup.log" -ErrorAction SilentlyContinue; throw "Student setup exit $($p.ExitCode)" }
           if ((Get-Service ClassroomGuardAgent).Status -ne 'Running') { throw 'Agent service not running' }
-          if (!(Get-LocalUser cgstudent)) { throw 'Student account not created' }
+          $after = Get-LocalUser cgstudent
+          if ($before.SID.Value -ne $after.SID.Value -or $before.PasswordLastSet -ne $after.PasswordLastSet) { throw 'Student account changed during setup' }
           if (Test-Path "$env:ProgramData\ClassroomGuard\bootstrap.txt") { throw 'Bootstrap password file should not exist' }
           & "$env:ProgramFiles\ClassroomGuard\Ctl\cgctl.exe" status
           if ($LASTEXITCODE -ne 0) { throw 'cgctl status failed' }

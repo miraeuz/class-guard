@@ -49,17 +49,23 @@ function Get-AdministratorSids {
  }
 }
 $adminMembers=Get-AdministratorSids
-$sids=@($StudentUsers|ForEach-Object{
- $user=Get-LocalUser -Name $_ -ErrorAction SilentlyContinue
- if ($null -eq $user -and $fromSetup) {
-  $user=New-LocalUser -Name $_ -NoPassword -AccountNeverExpires -Description 'ClassroomGuard student account'
-  if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object { $_.SID.Value -eq $user.SID.Value })) {
-   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
-  }
- }
- if ($null -eq $user) { throw "Student account does not exist: $_" }
- if(!$user.Enabled){throw "Student account disabled: $_"}
- if($adminMembers -contains $user.SID.Value){throw "Student account must not be an administrator: $_"}
+if ($fromSetup) {
+ Remove-Item (Join-Path $env:ProgramData 'ClassroomGuard-setup-error.txt') -ErrorAction SilentlyContinue
+ try { $accounts = @(Resolve-SetupStudentAccounts $answers) }
+ catch {
+  Write-SetupError $_.Exception.Message
+  throw
+ } finally { $answers.NewUserPassword = $null }
+} else {
+ $accounts = @(foreach ($name in $StudentUsers) {
+  $match = Get-LocalUser -ErrorAction Stop | Where-Object { $_.Name -eq $name }
+  if ($null -eq $match) { throw "Student account does not exist: $name" }
+  $match
+ })
+}
+$sids=@(foreach($user in $accounts){
+ if(!$user.Enabled){throw "Student account disabled: $($user.Name)"}
+ if($adminMembers -contains $user.SID.Value){throw "Student account must not be an administrator: $($user.Name)"}
  $user.SID.Value
 })
 if($sids.Count -eq 0){throw 'At least one standard student account is required.'}
@@ -175,8 +181,10 @@ Start-Sleep -Seconds 2
 & (Join-Path $installDir 'Ctl\cgctl.exe') status
 if($LASTEXITCODE -ne 0){throw 'Agent health endpoint failed. Files and recovery backups retained. Inspect the Windows event log.'}
 Write-Host "Installed. Inspect status control health before using the lab."
-Write-Host "Bootstrap credential: $dataDir\bootstrap.txt"
-Write-Host "Change it: & '$installDir\Ctl\cgctl.exe' passwd teacher"
+if (!$fromSetup -and (Test-Path -LiteralPath (Join-Path $dataDir 'bootstrap.txt'))) {
+ Write-Host "Bootstrap credential: $dataDir\bootstrap.txt"
+ Write-Host "Change it: & '$installDir\Ctl\cgctl.exe' passwd teacher"
+}
 Write-Host "Copy $dataDir\device-enrollment.json securely to the teacher PC and enroll its certificate."
 Write-Host 'Configure Telegram on each Agent if needed, then restart the service.'
 

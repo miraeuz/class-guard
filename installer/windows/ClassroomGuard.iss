@@ -73,7 +73,7 @@ Type: filesandordirs; Name: "{commonappdata}\ClassroomGuardTeacher"; Components:
 [Code]
 var
   ClassPage: TInputQueryWizardPage;
-  StudentPage: TInputQueryWizardPage;
+  StudentPage, AccountPage: TInputQueryWizardPage;
   Progress: TOutputMarqueeProgressWizardPage;
 
 procedure InitializeWizard;
@@ -104,13 +104,20 @@ begin
     'Student computer  (O''quvchi kompyuteri)',
     'Teacher password and student Windows account for this computer.',
     'Visible student notices show active sessions. The teacher password is required for emergency removal.' + #13#10 +
-    'The student account is created automatically (as a standard user without a password) if it does not exist.');
+    'Enter existing standard accounts or create one new account with its own password on the next page.');
   StudentPage.Add('Teacher password for this computer (12 to 256 characters):', True);
   StudentPage.Add('Repeat teacher password:', True);
   StudentPage.Add('Student Windows account(s), comma-separated:', False);
   StudentPage.Values[0] := ExpandConstant('{param:TEACHERPASS|}');
   StudentPage.Values[1] := StudentPage.Values[0];
   StudentPage.Values[2] := ExpandConstant('{param:STUDENTUSER|' + GetPreviousData('StudentUser', 'student') + '}');
+  AccountPage := CreateInputQueryPage(StudentPage.ID,
+    'Student Windows sign-in  (Windows hisob paroli)',
+    'Leave both fields empty for existing accounts. Setup never changes their passwords.',
+    'For one NEW standard account, enter a separate password. Follow Windows password rules.' + #13#10 +
+    'Yangi hisob uchun alohida parol kiriting. Mavjud hisob uchun maydonlarni bo''sh qoldiring.');
+  AccountPage.Add('New Windows account password (12 to 127 characters):', True);
+  AccountPage.Add('Repeat Windows account password:', True);
   Progress := CreateOutputMarqueeProgressPage('Configuring this computer', 'Please wait. This can take a minute.');
 end;
 
@@ -121,7 +128,7 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = StudentPage.ID) and not WizardIsComponentSelected('student');
+  Result := ((PageID = StudentPage.ID) or (PageID = AccountPage.ID)) and not WizardIsComponentSelected('student');
 end;
 
 function ValidAccountNames(const S: String): Boolean;
@@ -168,13 +175,31 @@ begin
     Result := 'Enter valid student account names (max. 20 characters each, separated by commas).';
 end;
 
+function ValidateAccount: String;
+var
+  Password: String;
+begin
+  Result := '';
+  Password := AccountPage.Values[0];
+  if Password <> AccountPage.Values[1] then
+    Result := 'The two Windows passwords do not match.'
+  else if Password = '' then exit
+  else if Pos(',', StudentPage.Values[2]) > 0 then
+    Result := 'Create one account at a time. For multiple existing accounts leave these fields empty.'
+  else if (Length(Password) < 12) or (Length(Password) > 127) or (Trim(Password) = '') then
+    Result := 'The Windows password must contain 12 to 127 characters.'
+  else if (Password = ClassPage.Values[0]) or (Password = StudentPage.Values[0]) then
+    Result := 'Choose a Windows password different from the classroom and recovery passwords.';
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Msg: String;
 begin
   Msg := '';
   if CurPageID = ClassPage.ID then Msg := ValidateClassroom
-  else if CurPageID = StudentPage.ID then Msg := ValidateStudent;
+  else if CurPageID = StudentPage.ID then Msg := ValidateStudent
+  else if CurPageID = AccountPage.ID then Msg := ValidateAccount;
   if Msg <> '' then MsgBox(Msg, mbError, MB_OK);
   Result := Msg = '';
 end;
@@ -210,10 +235,14 @@ var
   Answers: TArrayOfString;
 begin
   Result := '';
-  SetArrayLength(Answers, 3);
+  SetArrayLength(Answers, 4);
   Answers[0] := ClassPage.Values[0];
-  Answers[1] := StudentPage.Values[0];
-  Answers[2] := StudentPage.Values[2];
+  if WizardIsComponentSelected('student') then
+  begin
+    Answers[1] := StudentPage.Values[0];
+    Answers[2] := StudentPage.Values[2];
+    Answers[3] := AccountPage.Values[0];
+  end;
   if not SaveStringsToUTF8File(ExpandConstant('{tmp}\answers.txt'), Answers, False) then
   begin
     Result := 'Could not write temporary setup answers.';
@@ -242,6 +271,7 @@ begin
      (LowerCase(ExpandConstant('{param:ROLE|}')) <> LowerCase(WizardSetupType(False))) then
     Result := 'Use /ROLE=teacher or /ROLE=student and select the same role.';
   if (Result = '') and WizardIsComponentSelected('student') then Result := ValidateStudent;
+  if (Result = '') and WizardIsComponentSelected('student') then Result := ValidateAccount;
   if Result <> '' then exit;
   Progress.Show;
   try

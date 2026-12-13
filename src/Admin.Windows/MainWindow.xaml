@@ -120,7 +120,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            
+
             <DockPanel x:Name="PageDash"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
 
@@ -255,7 +255,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            
+
             <ScrollViewer x:Name="PageSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
