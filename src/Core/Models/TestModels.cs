@@ -13,6 +13,7 @@ public sealed class TestPackage
     public int TimeLimitMinutes { get; set; }      // 0 = no limit
     public bool SingleAttempt { get; set; }
     public bool ShowReviewAfterFinish { get; set; } = false;
+    public int QuestionCount { get; set; }
     public List<TestQuestion> Questions { get; set; } = new();
 }
 

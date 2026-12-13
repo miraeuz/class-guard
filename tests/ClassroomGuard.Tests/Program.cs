@@ -14,6 +14,7 @@ using ClassroomGuard.Core.Net;
 using ClassroomGuard.Core.Persistence;
 using ClassroomGuard.Core.Security;
 using Microsoft.Extensions.Logging.Abstractions;
+if(args is ["--linux-service-check",var phase,var work])return await LinuxServiceChecks.Run(phase,work);
 var root=Path.Combine(Path.GetTempPath(),"cg-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 var log=NullLogger.Instance;int passed=0;
 void Check(bool condition,string name){if(!condition)throw new Exception("FAIL: "+name);passed++;Console.WriteLine("PASS: "+name);}
@@ -60,7 +61,7 @@ try
     Check(new LessonStore(lessonPath,log).Active is null,"lesson end persists");
     var auditPath=Path.Combine(root,"activity.json");var journal=new ActivityJournal(auditPath,log);var auditFake=new FakeClient();var audited=new AuditedAdminClient(auditFake,()=>journal);
     await audited.SendAsync(new(){MachineId="logged-device"},new(){Command=NetCommand.LockScreen});
-    Check(journal.Read().Count==2&&journal.Read()[0].Result=="Requested"&&journal.Read()[1].Result=="Succeeded","activity records request and outcome");
+    Check(journal.Read().Count==2&&journal.Read()[0].Result=="Requested"&&journal.Read()[1].Result=="Saved","activity records request and outcome");
     await audited.SendAsync(new(){MachineId="logged-device"},new(){Command=NetCommand.GetStatus});
     Check(journal.Read().Count==2,"routine status polling does not flood activity history");
     auditFake.Reject=true;await audited.SendAsync(new(){MachineId="logged-device"},new(){Command=NetCommand.UnlockScreen});
@@ -141,7 +142,7 @@ try
     var rich=Policy();rich.Tests[0].ShowReviewAfterFinish=true;
     var richQ=rich.Tests[0].Questions[0];richQ.TextHtml="<p><b>2+2?</b></p>";richQ.Code="print(2+2)";richQ.Latex="2+2";richQ.Explanation="Four";
     PolicyValidator.Validate(rich);Check(rich.Clone().Tests[0].Questions[0].Code==richQ.Code,"rich fields survive policy cloning");
-    Check(rich.StudentView().Tests[0].Questions[0].Explanation=="","student policy hides explanations");
+    Check(rich.StudentView().Tests[0].Questions.Count==0,"student policy hides explanations");
     var richAttempt=new StoredAttempt{Test=rich.Tests[0],Answers=new[]{1}};
     Check(richAttempt.View().Test.Questions[0].CorrectIndex==-1 && richAttempt.View().Test.Questions[0].Explanation=="","active rich attempts hide answers and explanations");
     richAttempt.Finished=true;Check(richAttempt.View().Test.Questions[0].CorrectIndex==1 && richAttempt.View().Test.Questions[0].Explanation=="Four","opt-in finished review includes explanation");
@@ -154,7 +155,7 @@ try
     invalid=policy.Clone();invalid.SiteMode=SiteBlockingMode.Whitelist;Check(Throws(()=>PolicyValidator.Validate(invalid)),"unsupported whitelist rejected");
     invalid=policy.Clone();invalid.Sites.Add("example.com\n127.0.0.1 other.example");Check(Throws(()=>PolicyValidator.Validate(invalid)),"hosts newline injection rejected");
     invalid=policy.Clone();invalid.StudentModeActive=false;Check(Throws(()=>PolicyValidator.Validate(invalid)),"unrestricted baseline rejected");
-    Check(policy.StudentView().Tests[0].Questions[0].CorrectIndex==-1 && policy.Tests[0].Questions[0].CorrectIndex==1,"student view hides key without mutating baseline");
+    Check(policy.StudentView().Tests[0].Questions.Count==0 && policy.StudentView().Tests[0].QuestionCount==policy.Tests[0].Questions.Count && policy.Tests[0].Questions[0].CorrectIndex==1,"student view hides key without mutating baseline");
     Check(!PolicyValidator.LibraryTargetAllowed("online","file:///C:/evil.exe"),"library file URI rejected for online item");
     Check(!PolicyValidator.LibraryTargetAllowed("online","https://user:password@example.com"),"credential-bearing URL rejected");
     Check(Throws(()=>ClassroomKey.FromBase64(Convert.ToBase64String(new byte[2]))),"weak classroom key rejected");
@@ -251,6 +252,10 @@ try
     var receiver=new TcpListener(IPAddress.Loopback,0);
     using var halt=new CancellationTokenSource(TimeSpan.FromSeconds(30));
     var rejectOnce=true;
+    using var teacherCertificate=ControllerIdentity.Issue("SAMPLE-TEACHER");
+    var trust=Path.Combine(root,"controllers");
+    Directory.CreateDirectory(Path.Combine(trust,"Teacher"));
+    File.WriteAllBytes(Path.Combine(trust,"Teacher",DeviceIdentity.Fingerprint(teacherCertificate)+".cer"),teacherCertificate.RawData);
     var agent=new ClassroomGuard.Agent.Net.TlsCommandServer(log,0,key,r=>{
         if(r.Command==NetCommand.FetchReport)return new(){Ok=true,Report=examStore.FetchReport("device","PC-07")};
         if(r.Command==NetCommand.ConfirmReport){
@@ -258,10 +263,10 @@ try
             examStore.ConfirmReport(r.ReportId);return NetResponse.Success();
         }
         return NetResponse.Fail("unsupported");
-    });
+    }, "device", trust);
     var serving=agent.ServeAsync(receiver,cert,halt.Token);
     machine.Port=((IPEndPoint)receiver.LocalEndpoint).Port;
-    var transport=new AdminClient(key,new Dictionary<string,string>{{"device",DeviceIdentity.Fingerprint(cert)}});
+    var transport=new AdminClient(key,new Dictionary<string,string>{{"device",DeviceIdentity.Fingerprint(cert)}},teacherCertificate);
     bool interrupted=false;
     try{await archive.CollectAsync(transport,machine,"");}catch(IOException e){interrupted=e.Message=="interrupted";}
     Check(interrupted && examStore.PendingReports==1 && archive.Results().Count==1,"TLS delivery survives lost acknowledgement");
@@ -283,6 +288,8 @@ try
     var big=archive.Receive(raw with {Id=Guid.NewGuid().ToString("N"),Test=many,Answers=new int[200]},"device","");
     using(var pages=PdfSharp.Pdf.IO.PdfReader.Open(big,PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))Check(pages.PageCount>10,"200-question PDF paginates");
     archive.Remove(quiz.Id);Check(archive.Tests().Count==0&&archive.Results().Count==3,"bank deletion preserves result archive");
+    SafetyChecks.Run(root,cert,Check);
+    ResourceChecks.Run(root,Check);
     Console.WriteLine($"ALL {passed} REGRESSION CHECKS PASSED");return 0;
 }
 finally{Directory.Delete(root,true);}

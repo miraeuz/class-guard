@@ -21,6 +21,7 @@ public partial class MainWindow
             if (!File.Exists(Path.Combine(folder, "index.html"))) throw new FileNotFoundException("Learning/index.html paketda topilmadi. To‘liq StudentShell papkasini o‘rnating.");
             var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClassroomGuard", "LearningWebView");
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            LearningView.DefaultBackgroundColor=ThemeManager.WebSurface();
             await LearningView.EnsureCoreWebView2Async(env);
             var web = LearningView.CoreWebView2;
             web.SetVirtualHostNameToFolderMapping("learning.mirae.local", folder, CoreWebView2HostResourceAccessKind.DenyCors);

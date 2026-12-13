@@ -13,8 +13,12 @@ namespace ClassroomGuard.Admin;
 
 public partial class MainWindow : Window
 {
-    private readonly AdminConfig _config = AdminConfig.Load();
+    private readonly AdminConfig _config = SampleRun ? new() : AdminConfig.Load();
     private Discovery? _discovery;
+    private LeaseClient? _leaseClient;
+    private readonly System.Security.Cryptography.X509Certificates.X509Certificate2 _identity =
+        SampleRun ? ControllerIdentity.Issue("SAMPLE") : ControllerIdentity.Open(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"ClassroomGuard"),
+            ProtectedStorage.ProtectUser,ProtectedStorage.RevealUser);
     private IAdminClient? _client;
     private SyncEngine? _sync;
     private ClassroomKey? _key;
@@ -30,12 +34,14 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeDashboard();
+        InitializeWorkspace();
         LoadSettingsIntoUi();
+        if(SampleRun){ContentRendered+=(_,_)=>CheckWorkspace();return;}
         InitKeyAndServices();
 
         _timer.Interval=TimeSpan.FromSeconds(4);
         _timer.Tick += async (_, _) => await PollAsync();
-        Closed += (_, _) => { _timer.Stop(); _displayTimer.Stop(); _discovery?.Dispose(); };
+        Closed += (_, _) => { _timer.Stop(); _displayTimer.Stop(); _leaseClient?.Dispose(); _identity.Dispose(); _discovery?.Dispose(); };
         _timer.Start();
         _displayTimer.Tick += (_,_) => RefreshMachines();
         _displayTimer.Start();
@@ -44,6 +50,7 @@ public partial class MainWindow : Window
 
     private void InitKeyAndServices()
     {
+        _leaseClient?.Dispose();
         _key=null;_client=null;_sync=null;
         if (!string.IsNullOrEmpty(_config.ClassroomKeyBase64))
         {
@@ -54,7 +61,8 @@ public partial class MainWindow : Window
         {
             KeyStatus.Text = "Kalit yuklangan";
             KeyStatus.SetResourceReference(TextBlock.ForegroundProperty,"Success");
-            _client = new AuditedAdminClient(new AdminClient(_key, _config.DevicePins),GetActivityJournal);
+            _leaseClient = new LeaseClient(new AdminClient(_key, _config.DevicePins, _identity)) { Seconds = _config.LeaseSeconds };
+            _client = new AuditedAdminClient(_leaseClient,GetActivityJournal);
             _sync = new SyncEngine(_client);
         }
         else
@@ -83,6 +91,9 @@ public partial class MainWindow : Window
     {
         if (sender is not Button btn) return;
 
+        if(btn==NavHistory){OnActivityHistory(sender,e);return;}
+        PageActions.Visibility=PageDevices.Visibility=PageMessages.Visibility=Visibility.Collapsed;
+        NavActions.Style=NavDevices.Style=NavMessages.Style=(Style)FindResource("NavBtn");
         PageStudio.Visibility=Visibility.Collapsed;
         NavBank.Style=NavResults.Style=(Style)FindResource("NavBtn");
         PageDash.Visibility = Visibility.Collapsed;
@@ -98,6 +109,9 @@ public partial class MainWindow : Window
         if (btn == NavDash) PageDash.Visibility = Visibility.Visible;
         else if(btn==NavBank || btn==NavResults){PageStudio.Visibility=Visibility.Visible;_ = OpenStudio(btn==NavBank?"bank":"results");}
         else if (btn == NavPush) PagePush.Visibility = Visibility.Visible;
+        else if(btn==NavActions){PageActions.Visibility=Visibility.Visible;LoadMessages();}
+        else if(btn==NavMessages){PageMessages.Visibility=Visibility.Visible;UpdateWorkspace();}
+        else if(btn==NavDevices){PageDevices.Visibility=Visibility.Visible;UpdateWorkspace();}
         else if (btn == NavSettings) PageSettings.Visibility = Visibility.Visible;
     }
 
@@ -108,10 +122,12 @@ public partial class MainWindow : Window
 
     private void RefreshMachines()
     {
+        UpdateWorkspace();
         if (_discovery is null) return;
         var all = _discovery.Machines.Where(MatchesGroup).OrderBy(m => m.Name).ThenBy(m=>m.Ip).ToList();
         var query=MachineSearch?.Text?.Trim()??"";
         var machines=all.Where(m=>MatchesGroup(m) && ($"{StudentLabel(m)} {m.Ip} {m.MachineId}").Contains(query,StringComparison.OrdinalIgnoreCase)).ToList();
+        machines=FilterMachines(machines);
         RenderMachines(machines);
         MachineCount.Text=$"{all.Count(m=>m.Health?.HelpRequested==true&&IsOnline(m))} ta yordam so‘rovi · {all.Count} ta PC  ·  {all.Count(IsOnline)} tarmoqda  ·  {all.Count(m=>!IsOnline(m))} uzilgan";
         OverviewText.Text=$"{all.Count(IsCoverFresh)} ta ekran yopilganligi xabar qilingan · {all.Count(m=>m.Health?.ScreenLocked==true&&!IsCoverFresh(m))} ta qulf tasdig‘i kutilmoqda · {all.Count(m=>m.IdentityConflict || !string.IsNullOrEmpty(m.LastContactError))} ta muammo";
@@ -197,7 +213,8 @@ public partial class MainWindow : Window
         if(_busy || _polling){DashStatus.Text="Tekshiruv yoki buyruq davom etmoqda. Yakunlanishini kuting.";return;}
         if(_client is null || _discovery is null){DashStatus.Text="Avval Sozlamalarda sinf kalitini yuklang.";return;}
         var requested=_discovery.Machines.Where(m=>selectedOnly?_selected.Contains(EndpointKey(m)):MatchesGroup(m)).ToList();
-        var machines=requested.Where(CanTarget).ToList();
+        var snapshot=TargetSnapshot.Freeze(selectedOnly?"Tanlangan":(_activeGroup.Length>0?_activeGroup:"Butun sinf"),requested,CanTarget);
+        var machines=snapshot.Devices.ToList();
         var skipped=requested.Count-machines.Count;
         if(machines.Count==0){DashStatus.Text="Yuborish mumkin bo‘lgan PC yo‘q. Tafsilotlardan ulanish va ro‘yxatdan o‘tishni tekshiring.";return;}
         var label=command switch
@@ -208,11 +225,11 @@ public partial class MainWindow : Window
         };
         var note=command switch
         {
-            NetCommand.LockScreen=>"Qulf faqat o‘qituvchi ochganda yechiladi.",
+            NetCommand.LockScreen=>"Qulf 60 daqiqada yoki aloqa uzilganda avtomatik yechiladi.",
             NetCommand.PauseTests=>"Vaqt to‘xtaydi. Yangi testlarga ta’sir qilmaydi.",
             NetCommand.UnlockScreen=>"Ilova cheklovlari o‘zgarmaydi.",_=>""
         };
-        if(MessageBox.Show(this,$"{machines.Count} ta kompyuter. {skipped} ta qurilma o‘tkazib yuboriladi.\n"+string.Join(", ",machines.Select(StudentLabel))+"\n\n"+note+" Davom etasizmi?",label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show(this,$"{snapshot.Summary}.\n"+string.Join(", ",machines.Select(StudentLabel))+"\n\n"+note+" Davom etasizmi?",label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         _busy=true;RefreshMachines();
         try
         {
@@ -257,9 +274,12 @@ public partial class MainWindow : Window
         try
         {
             PolicyValidator.Validate(state);
-            if(MessageBox.Show("Barcha ro‘yxatdan o‘tgan kompyuterlarda qoidalar va testlar almashtirilsinmi? Aloqa tiklanganda qolgan kompyuterlar ham yangilanadi. Alohida biriktirilgan testlar bekor bo‘ladi va o‘quvchi rejimi yoqiladi.","Barcha kompyuterlarni yangilash",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            _sync.SetIntended(state);_busy=true;
-            var results=await _sync.PushAllAsync(_discovery.Machines.Where(m=>!m.IdentityConflict && DateTimeOffset.UtcNow-m.LastSeen<OfflineAfter && _config.DevicePins.ContainsKey(m.MachineId)));
+            var savedTargets=_config.DevicePins.Keys.ToArray();
+            var eligible=TargetSnapshot.Freeze("Butun sinf",_discovery.Machines,CanTarget);
+            if (!savedTargets.Any()) throw new InvalidOperationException("Qurilmalarni ulang.");
+            if(MessageBox.Show($"{savedTargets.Length} ta qurilma. Hozir {eligible.Devices.Length} ta, keyin {savedTargets.Length-eligible.Devices.Length} ta. Barcha ro‘yxatdan o‘tgan kompyuterlarda qoidalar va testlar almashtirilsinmi? Aloqa tiklanganda qolgan kompyuterlar ham yangilanadi. Alohida biriktirilgan testlar bekor bo‘ladi va o‘quvchi rejimi yoqiladi.","Barcha kompyuterlarni yangilash",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            _sync.SetDeviceIntended(savedTargets,state);_busy=true;
+            var results=await _sync.PushAllAsync(eligible.Devices);
             PushStatus.Text=$"Saqlandi. Ulangan kompyuterlardan {results.Count(r=>r.Ok)}/{results.Count} tasi yangilandi. Qolganlari navbatda.";
             ShowResults("Qoidalar",results);
         }
@@ -344,12 +364,8 @@ public partial class MainWindow : Window
     private void ShowResults(string title, IReadOnlyList<SyncEngine.PushResult> results)
     {
         var failures = results.Where(r => !r.Ok).ToList();
-        DashStatus.Text = $"{title}: {results.Count - failures.Count}/{results.Count} bajarildi";
-        if (failures.Count > 0)
-        {
-            var msg = string.Join("\n", failures.Select(f => $"{f.Machine.Name} ({f.Machine.Ip}): {f.Message}"));
-            MessageBox.Show(msg, $"{title} — {failures.Count} ta xato");
-        }
+        DashStatus.Text = $"{title}: {results.Count - failures.Count}/{results.Count} ta javob olindi";
+        PresentOperations(results);
         RefreshMachines();
     }
 
@@ -358,6 +374,7 @@ public partial class MainWindow : Window
     {
         TgToken.Password = _config.TelegramBotToken;
         TgChat.Text = _config.TelegramChatId;
+        LeaseBox.Text = _config.LeaseSeconds.ToString();
         PortBox.Text = _config.AnnouncePort.ToString();
         if (!string.IsNullOrEmpty(_config.ClassroomKeyBase64) && _config.ClassroomKeyBase64.Length >= 8)
             KeyPreview.Text = "Kalit saqlangan";
@@ -447,6 +464,8 @@ public partial class MainWindow : Window
         try
         {
         if(!int.TryParse(PortBox.Text.Trim(),out var validPort) || validPort is <1024 or >65535) { MessageBox.Show("Port 1024–65535 oralig‘ida bo‘lsin.");return; }
+        if(!int.TryParse(LeaseBox.Text,out var seconds) || seconds is <30 or >300){SettingsStatus.Text="30–300 soniya kiriting.";return;}
+        _config.LeaseSeconds=seconds;
         _config.TelegramBotToken = TgToken.Password.Trim();
         _config.TelegramChatId = TgChat.Text.Trim();
         if (int.TryParse(PortBox.Text.Trim(), out var p)) _config.AnnouncePort = p;

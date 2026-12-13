@@ -1,0 +1,10 @@
+changelog:
+  categories:
+    - title: Classroom features
+      labels: [enhancement, feature]
+    - title: Fixes
+      labels: [bug, security]
+    - title: Updates
+      labels: [dependencies]
+    - title: Other changes
+      labels: ['*']

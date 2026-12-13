@@ -10,10 +10,10 @@ if (args.Length > 0 && args is not ["--check"])
     return 2;
 }
 
-// This stage does not register a listener, load a key, or apply a policy.
 var builder = Host.CreateApplicationBuilder(Array.Empty<string>());
 builder.Services.AddSystemd();
-builder.Services.AddHostedService<ReadinessService>();
+if(args is ["--check"])builder.Services.AddHostedService<ReadinessService>();
+else builder.Services.AddHostedService<LinuxAgent>();
 using var host = builder.Build();
 if (args is ["--check"])
 {

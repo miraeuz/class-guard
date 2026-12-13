@@ -77,9 +77,9 @@ public sealed class DesktopApp : Application
         };
         AutomationProperties.SetName(state, T("Qurilma holati", "Состояние устройства", "Device status") + " · " + state.Text);
         var description = teacher
-            ? T("Linux konsoli ishga tushdi. Sinfga ulanish keyingi bosqichda qo‘shiladi.",
-                "Консоль Linux запущена. Подключение к классу появится на следующем этапе.",
-                "The Linux console is running. Classroom pairing is scheduled for a later stage.")
+            ? T("Profilni oching. Qurilma sertifikatini administrator bilan tekshiring.",
+                "Откройте профиль и сверьте отпечаток с администратором.",
+                "Open your profile and verify the device fingerprint with your administrator.")
             : T("Ekran kuzatuvi o‘chirilgan. Dastur hozir hech qanday cheklov qo‘llamaydi.",
                 "Просмотр экрана отключён. Приложение сейчас не применяет ограничений.",
                 "Screen viewing is off. This application is applying no restrictions.");
@@ -88,13 +88,41 @@ public sealed class DesktopApp : Application
         panel.Children.Add(heading);
         panel.Children.Add(state);
         panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, FontSize = 16 });
+        if(teacher)TeacherWorkspace.Add(window,panel,state);
+        else DesktopInbox.Add(window,panel,state);
         var close = new Button
         {
-            Content = T("Yopish", "Закрыть", "Close"), MinHeight = 44, MinWidth = 96,
+            Name="CloseWorkspace", Content = T("Yopish", "Закрыть", "Close"), MinHeight = 44, MinWidth = 96,
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0)
         };
         close.Click += (_, _) => window.Close();
         panel.Children.Add(close);
+        var picker=new ComboBox { ItemsSource=new[]{T("Tizim","Система","System"),T("Kun","Светлая","Light"),T("Tun","Тёмная","Dark")},MinHeight=44,MinWidth=140 };
+        AutomationProperties.SetName(picker,T("Ko‘rinish","Тема","Appearance"));
+        var themePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassroomGuard",role+"-theme.txt");
+        int saved=0;
+        try { if(File.Exists(themePath))int.TryParse(File.ReadAllText(themePath),out saved); }catch(IOException){}
+        void ApplyTheme()
+        {
+            window.RequestedThemeVariant=picker.SelectedIndex switch{1=>ThemeVariant.Light,2=>ThemeVariant.Dark,_=>ThemeVariant.Default};
+            var dark=window.ActualThemeVariant==ThemeVariant.Dark;
+            IBrush Brush(string key)
+            {
+                var pair=ClassroomGuard.Core.ThemeColors.Colors[key];
+                return new SolidColorBrush(Color.Parse(dark?pair.Dark:pair.Light));
+            }
+            window.Background=Brush("BgApp");window.Foreground=Brush("Text");state.Foreground=Brush("Warning");
+            heading.Foreground=Brush("AccentText");
+        }
+        picker.SelectedIndex=Math.Clamp(saved,0,2);
+        picker.SelectionChanged+=(_,_)=>{
+            ApplyTheme();
+            try {Directory.CreateDirectory(Path.GetDirectoryName(themePath)!);File.WriteAllText(themePath,picker.SelectedIndex.ToString());}
+            catch(Exception ex){state.Text=ex.Message;}
+        };
+        panel.Children.Insert(0,picker);
+        window.ActualThemeVariantChanged+=(_,_)=>ApplyTheme();
+        ApplyTheme();
         window.Content = new ScrollViewer { Content = panel };
         return window;
     }

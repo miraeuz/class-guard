@@ -1,25 +1,29 @@
-# Stage 0 support matrix
+# Support and limits for 1.3 trial builds
 
-**Full** means the stated, narrowly scoped operation has passed its functional check. **Partial** means an implementation exists with a missing layer or a missing native acceptance test. **Unsupported** means no usable operator path in this snapshot. These are build capabilities. Mark an individual device **Unverified** until it returns fresh, authenticated evidence. A successful compile or policy save alone cannot prove device enforcement.
+**Full** covers only the operation stated and tested. **Partial** means narrower implementation or evidence. **Unsupported** means no usable implementation. Unverified is a runtime evidence state. A saved command, an active service and a user-interface report are different levels of evidence.
 
-| Capability at this revision | Windows 10/11 x64 | Linux X11 | Linux Wayland |
+| Capability | Windows x64 | Linux X11 | Linux Wayland |
 | --- | --- | --- | --- |
-| Shared archive, dated PDF and version 1.2 data reads | Partial · portable suite passes on Linux, Windows execution pending | Full · storage and PDF APIs tested locally, no desktop entry point for reports | Full · same tested APIs, independent of compositor |
-| Start teacher console and student shell | Partial · WPF/WebView2 builds, live Windows launch pending | Partial · both Avalonia windows exercised headlessly, native X11 CI launch pending | Partial · readiness windows built, compositor/XWayland launch unverified |
-| Agent startup | Partial · Windows service builds, service-manager check pending | Partial · startup/shutdown passes, systemd boot unverified | Partial · same service independent of desktop |
-| Pairing, discovery, authenticated command receipt | Partial · pinned TLS and shared-key checks exercised on loopback, physical LAN unverified | Unsupported · no Linux listener or pairing UI | Unsupported · no Linux listener or pairing UI |
-| Library, question creation/import, assigned tests, grading, PDF delivery to teacher | Partial · editor/import, grading and archival covered by automation, real two-PC receipt pending | Unsupported · no Linux assessment UI or delivery path | Unsupported · no Linux assessment UI or delivery path |
-| Class list, targeting and per-device health | Partial · existing dashboard and freshness checks, scope freezing and receipts pending | Unsupported · no classroom connection | Unsupported · no classroom connection |
-| Screen cover, help, lesson events | Partial · legacy shell and commands, physical display and recovery unverified | Unsupported · no active shell command endpoint | Unsupported · no active shell command endpoint |
-| Focus on one signed app with helpers and verified unlock | Partial · legacy application filtering exists, safe handling of unsaved work, supervised relaunch and expiring ownership pending | Unsupported · no process control adapter | Unsupported · no process control or compositor adapter |
-| Exam website allowlist, policy layers and verified restore | Unsupported · existing site blacklist and assessments do not enforce layered default-deny | Unsupported · no browser or network policy adapter | Unsupported · no browser or network policy adapter |
-| Timed exams, pause, extra time, restore and export | Partial · legacy assessment timing, pause/resume and PDF exist, individual extensions and verified device restore pending | Unsupported · no exam client | Unsupported · no exam client |
-| Open Link to selected students with browser options, conflict checks and receipts | Unsupported · no dedicated command in the 1.2 wire protocol | Unsupported · no dispatch or launch path | Unsupported · no dispatch or launch path |
-| Classroom-wide announcement and student replies | Partial · lesson help and acknowledgement exist, full messaging workflow pending | Unsupported · no messaging endpoint | Unsupported · no messaging endpoint |
-| Teacher/admin/read-only enforcement, actor-signed audit, temporary-session journal | Unsupported · existing shared credential and activity journal cannot provide these guarantees | Unsupported · no controller authorization or restriction execution | Unsupported · same service boundary |
-| Room layouts, full attendance, saved actions, scheduled lessons, update management | Unsupported · full workflows pending | Unsupported · readiness host only | Unsupported · readiness host only |
-| Live thumbnail streaming and consent-indicated remote control | Unsupported · no verified viewing/control path | Unsupported · no capture or input integration | Unsupported · no portal capture or input integration |
-| Unified Teacher/Student installation | Partial · prior NSIS flow retained, upgrade and uninstall unverified for this snapshot | Unsupported · preview unit only, role installer pending | Unsupported · same packaging status |
-| Native system/light/dark, keyboard and accessibility acceptance | Partial · 1.2 theme checks cover selected colors and embedded pages, native acceptance pending | Partial · headless light/dark window tests, physical scaling and screen reader unverified | Partial · same headless checks, native theme detection and screen reader unverified |
+| Core SQLite migration, PDF creation and authenticated retry | Full · portable suites on Windows | Full · portable suites on Ubuntu | Full · same headless code |
+| Role setup | Partial · silent Teacher and Student setup and removal on hosted Windows | Partial · self-contained packages, service, reinstall and removal on Ubuntu | Partial · same packages, compositor untested |
+| Agent startup | Partial · service and TLS port tested | Partial · systemd and protected credentials tested | Partial · same service, interactive seat unverified |
+| Desktop display | Partial · teacher WPF screenshots, student WebView2 needs a lab | Partial · Avalonia smoke with Xvfb, no physical login | Partial · requires compatible XWayland, native compositor behavior unverified |
+| Classroom pairing | Partial · teacher and device public files exchanged manually | Partial · administrator enrollment and manual endpoint entry | Partial · same manual enrollment |
+| Authentication and roles | Full · protocol 2, pin, classroom challenge and teacher proof tested in Core | Full · same transport tests | Full · no display dependency |
+| Classroom grid, groups, seats and help | Partial · grid and list tested with 40 sample PCs, seat changes can rebuild | Partial · manual list and selected messages, no seating layout | Partial · same limited list under XWayland |
+| Messages and saved replies | Partial · visible transient message, no read receipt | Partial · requires active seat and open shell, no saved replies | Partial · compositor may not foreground notifications |
+| Screen blanking | Partial · student cover, status freshness and offline lease, not OS authentication | Unsupported · no desktop cover | Unsupported · no compositor integration |
+| Viewing or remote input | Unsupported · no monitoring stream | Unsupported · no capture | Unsupported · no portal or input control |
+| Application guidance | Partial · signed Office and VS Code, student opens app, visible timer | Unsupported · no validated profiles | Unsupported · no validated profiles |
+| Single-app containment | Unsupported · no OS kiosk, helper isolation, automatic restart or switch prevention | Unsupported · no kiosk | Unsupported · no kiosk |
+| Filter conflicts | Partial · preflight asks to save and close. Legacy install controls are separate | Unsupported · no process adapter | Unsupported · no process adapter |
+| Website exam | Partial · HTTPS rules for a dedicated WebView2 window only. Other programs, network and OS assistants remain available | Unsupported · no managed browser | Unsupported · no managed browser |
+| Exam templates, tester and events | Partial · saved versions, start URL check, AI warnings, up to 100 blocked navigation events per PC in memory and CSV | Unsupported · no web exam console | Unsupported · no web exam console |
+| Assigned tests, question import, timers and pause | Partial · editor and attempt tests, pause covers current attempts on a device. No individual time extension | Unsupported · no assigned-test client | Unsupported · no assigned-test client |
+| Teacher report delivery | Partial · dated PDF, SQLite and retry tests, two real PCs pending | Unsupported · shared library only | Unsupported · shared library only |
+| Links | Partial · registered browser or installed Edge, Chrome, Firefox. Receipt means dispatch, never successful page load | Partial · xdg-open or known browsers on active logind seat, teacher sends default only | Partial · same launcher, foreground cannot be guaranteed |
+| Theme and keyboard | Partial · System, Light and Dark, 44 px base styles, Ctrl+K, high-contrast mapping. Some legacy surfaces remain | Partial · shared tokens and Fluent controls, manual accessibility run pending | Partial · needs XWayland and manual checks |
+| Signed operations and expiry | Partial · signed mutations, owner-scoped leases and rollback. Physical recovery unverified | Partial · signed operations, no enforced temporary OS policies | Partial · same as X11 |
+| Role management, updates and retention | Partial · admin enrollment script, manual upgrades and school-managed retention | Partial · root-managed public trust files, manual updates | Partial · same service administration |
 
-The X11 column cannot establish Wayland compatibility. Run separate tests on an X11 session and a Wayland session, record whether XWayland is present and identify the actual backend before changing a status. On every OS, physical recovery after controller loss and reboot requires a disposable managed device.
+A Linux service may answer status while the student desktop is offline. A command sent to an unsupported platform must fail explicitly. A successful desktop receipt cannot prove the student read a message or stayed in the approved window. The protocol does not attest the OS. Do not use this build as the only control for a high-stakes exam.

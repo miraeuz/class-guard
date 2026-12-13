@@ -31,7 +31,7 @@ try
     }
     if(action=="code")
     {
-        var key=ClassroomKey.FromBase64(File.ReadAllText(AppPaths.ClassroomKeyFile).Trim());
+        var key=ClassroomKey.FromBase64(ProtectedStorage.ReadMachineKey(AppPaths.ClassroomKeyFile,false));
         Console.WriteLine(Totp.Now(key.TotpSeed(MachineIdentity.MachineId)));return 0;
     }
     var req=new ControlRequest{Username=args.Length>1?args[1]:"teacher"};

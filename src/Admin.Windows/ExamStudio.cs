@@ -70,6 +70,7 @@ public partial class MainWindow
             var folder=Path.Combine(AppContext.BaseDirectory,"Studio");
             if(!File.Exists(Path.Combine(folder,"index.html")))throw new IOException("Studio papkasi topilmadi.");
             var env=await CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(ExamRoot,"StudioWeb"));
+            StudioWeb.DefaultBackgroundColor=ThemeManager.WebSurface();
             await StudioWeb.EnsureCoreWebView2Async(env);
             var web=StudioWeb.CoreWebView2;
             web.SetVirtualHostNameToFolderMapping("studio.mirae.local",folder,CoreWebView2HostResourceAccessKind.DenyCors);
@@ -139,10 +140,10 @@ public partial class MainWindow
     {
         if(_sync is null || _discovery is null)throw new InvalidOperationException("Avval sozlamalarda sinf kalitini yuklang.");
         if(_busy)throw new InvalidOperationException("Boshqa amal tugashini kuting.");
-        var targets=_discovery.Machines.Where(m=>_selected.Contains(EndpointKey(m)) && !m.IdentityConflict && _config.DevicePins.ContainsKey(m.MachineId)).ToList();
+        var targets=TargetSnapshot.Freeze("Tanlangan",_discovery.Machines.Where(m=>_selected.Contains(EndpointKey(m))),m=>!m.IdentityConflict && _config.DevicePins.ContainsKey(m.MachineId)).Devices.ToList();
         if(targets.Count==0 || targets.Count!=_selected.Count)throw new InvalidOperationException("Sinf sahifasida faqat ro‘yxatdan o‘tgan kompyuterlarni tanlang.");
         var test=Archive.Tests().Single(t=>t.Id==id);
-        if(MessageBox.Show(this,$"«{test.Title}» testi quyidagi kompyuterlarga biriktirilsinmi?\n\n"+string.Join(", ",targets.Select(StudentLabel))+
+        if(MessageBox.Show(this,$"«{test.Title}» testi {targets.Count} ta kompyuterga biriktirilsinmi?\n\n"+string.Join(", ",targets.Select(StudentLabel))+
             "\n\nAvvalgi qoidalar va boshqa testlar saqlanadi. Bir xil ID li test yangilanadi. Faol dars tugagach yoki aloqa tiklangach avtomatik yuboriladi. Siyosat yangilanganda vaqtinchalik ruxsat tugaydi.",
             "Testni biriktirish",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         _sync.AssignTest(targets,test);

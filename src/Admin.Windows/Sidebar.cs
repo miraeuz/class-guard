@@ -6,7 +6,7 @@ public partial class MainWindow
     private bool _sidebarCollapsed;
     private void UpdateThemeButton()
     {
-        ThemeButton.Content=ThemeManager.Dark?(_sidebarCollapsed?"☀":"☀ Kun"):(_sidebarCollapsed?"☾":"☾ Tun");
+        ThemeButton.Content=_sidebarCollapsed?(ThemeManager.Dark?"☾":"☀"):"Ko‘rinish · "+ThemeManager.Label;
         ThemeButton.Padding=new Thickness(_sidebarCollapsed?6:10,9,_sidebarCollapsed?6:10,9);
     }
     private void OnToggleAdminSidebar(object sender,RoutedEventArgs e)
@@ -15,7 +15,7 @@ public partial class MainWindow
         AdminSidebarColumn.Width=new GridLength(_sidebarCollapsed?76:216);
         AdminSidebarBrand.Visibility=AdminSidebarFooter.Visibility=_sidebarCollapsed?Visibility.Collapsed:Visibility.Visible;
         UpdateThemeButton();
-        foreach(var button in new[]{NavDash,NavBank,NavResults,NavPush,NavSettings})
+        foreach(var button in new[]{NavDash,NavBank,NavResults,NavPush,NavSettings,NavActions,NavMessages,NavDevices,NavHistory})
         {
             if(button.Content is not StackPanel panel || panel.Children.Count<2)continue;
             var label=(TextBlock)panel.Children[1];button.ToolTip=label.Text;label.Visibility=_sidebarCollapsed?Visibility.Collapsed:Visibility.Visible;

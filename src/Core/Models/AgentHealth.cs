@@ -1,7 +1,18 @@
+using ClassroomGuard.Core.Resources;
 namespace ClassroomGuard.Core.Models;
 public sealed record EnforcerHealth(string Name, bool Ok, string Detail);
+public sealed record Announcement(string Id, string Teacher, string Text, DateTimeOffset Until);
 public sealed class AgentHealth
 {
+    public List<ClassroomGuard.Core.Sessions.SessionNotice> Sessions { get; set; } = new();
+    public FocusNotice? Focus {get;set;}
+    public ExamProfile? WebExam {get;set;}
+    public string? ExamSession {get;set;}
+    public string? ExamHost {get;set;}
+    public DateTimeOffset? ExamDisplayed {get;set;}
+    public List<string> ExamEvents {get;set;}=new();
+    public LinkReceipt? LastLink {get;set;}
+    public Announcement? Notice { get; set; }
     public string? LessonId { get; set; }
     public string? LessonTitle { get; set; }
     public string? LessonGroup { get; set; }

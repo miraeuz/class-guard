@@ -118,6 +118,7 @@
         </Style>
 
         <Style x:Key="NavBtn" TargetType="Button">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -144,14 +145,16 @@
         </Style>
 
         <Style x:Key="NavBtnActive" TargetType="Button" BasedOn="{StaticResource NavBtn}">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="{DynamicResource BgNavActive}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <Style x:Key="BtnPrimary" TargetType="Button">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="16,10"/>
             <Setter Property="Margin" Value="4"/>
@@ -178,13 +181,14 @@
         </Style>
 
         <Style x:Key="BtnSecondary" TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="{DynamicResource BgCard}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                                BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1"
                                 CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -199,25 +203,29 @@
         </Style>
 
         <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="#B42340"/>
         </Style>
 
         <Style TargetType="TextBox">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Background" Value="{DynamicResource BgInput}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,10"/>
             <Setter Property="Margin" Value="0,4"/>
         </Style>
 
         <Style TargetType="CheckBox">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Margin" Value="0,8"/>
             <Setter Property="FontSize" Value="13.5"/>
         </Style>
 
         <Style TargetType="RadioButton">
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Margin" Value="0,0,18,0"/>
         </Style>
@@ -238,7 +246,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Padding" Value="16"/>
             <Setter Property="Margin" Value="0,0,0,14"/>
             <Setter Property="Effect">
                 <Setter.Value>
@@ -279,21 +287,23 @@
         </Style>
 
         <Style TargetType="ComboBox">
-            <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource BgInput}"/><Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource BgInput}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
                 <Grid>
                     <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
-                        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource BgInput}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8"><TextBlock Text="⌄" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/></Border></ControlTemplate></ToggleButton.Template>
+                        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource BgInput}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="8"><TextBlock Text="⌄" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/></Border></ControlTemplate></ToggleButton.Template>
                     </ToggleButton>
                     <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="10,8,24,8" IsHitTestVisible="False"/>
                     <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}"><ScrollViewer MaxHeight="280"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="8" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}"><ScrollViewer MaxHeight="280"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border>
                     </Popup>
                 </Grid>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
-        <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource BgCard}"/><Setter Property="Padding" Value="10,8"/><Style.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger></Style.Triggers></Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="MinHeight" Value="44"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource BgCard}"/><Setter Property="Padding" Value="10,8"/><Style.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger></Style.Triggers></Style>
     <Style TargetType="Expander"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
         <Style TargetType="Button" BasedOn="{StaticResource BtnPrimary}"/>
         <Style TargetType="ListBox"><Setter Property="Background" Value="{DynamicResource BgCard}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Border}"/></Style>

@@ -1,3 +1,4 @@
+using ClassroomGuard.Core.Resources;
 using ClassroomGuard.Core.Models;
 
 namespace ClassroomGuard.Core.Net;
@@ -26,11 +27,25 @@ public enum NetCommand
     LockScreen,
     UnlockScreen,
     BeginLesson, EndLesson, AcknowledgeHelp, PauseTests, ResumeTests,
-    FetchReport, ConfirmReport,
+    FetchReport, ConfirmReport, Heartbeat, StopOwned, Announce, OpenLink, StartWebExam, StartFocus,
 }
 
 public sealed class NetRequest
 {
+    public int Protocol { get; set; }
+    public string ControllerId { get; set; } = "";
+    public string Signature { get; set; } = "";
+    public string TargetId { get; set; } = "";
+    public string OperationId { get; set; } = Guid.NewGuid().ToString("N");
+    public ResourceLink? Link {get;set;}
+    public FocusApp? Focus {get;set;}
+    public ExamProfile? Exam {get;set;}
+    public string? Announcement { get; set; }
+    public int LeaseSeconds { get; set; } = 90;
+    public int DurationMinutes { get; set; } = 60;
+    public List<string> Renew { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ClassroomGuard.Core.Security.Controller? Actor { get; set; }
     public LessonSession? Lesson { get; set; }
     public string? LessonId { get; set; }
     public string? ReportId { get; set; }
@@ -48,6 +63,9 @@ public sealed class NetResponse
     public LessonSummary? LessonSummary { get; set; }
     public bool Ok { get; set; }
     public string Message { get; set; } = "";
+    public int Protocol { get; set; }
+    public List<string> ActiveIds { get; set; } = new();
+    public string? OperationId { get; set; }
     public string? Nonce { get; set; }
     public string? CertProof { get; set; }
     public EnforcementState? State { get; set; }
@@ -77,6 +95,8 @@ public sealed class MachineInfo
     public AgentHealth? Health { get; set; }
 
     /// <summary>online / offline / offline-in-student-mode (the "worth attention" case).</summary>
+    public MachineInfo Snapshot() => (MachineInfo)MemberwiseClone();
+
     public string StatusText(TimeSpan offlineAfter)
     {
         var age = DateTimeOffset.UtcNow - LastSeen;

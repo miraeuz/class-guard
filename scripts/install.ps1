@@ -13,6 +13,14 @@ $ErrorActionPreference='Stop'
 $installDir=Join-Path $env:ProgramFiles 'ClassroomGuard'
 $dataDir=Join-Path $env:ProgramData 'ClassroomGuard'
 function Native([string]$Command,[string[]]$Arguments){ & $Command @Arguments; if($LASTEXITCODE -ne 0){throw "$Command failed: $LASTEXITCODE"} }
+Add-Type -AssemblyName System.Security
+function Read-ClassroomSecret([string]$File) {
+ $raw = (Get-Content -LiteralPath $File -Raw).Trim()
+ if (!$raw.StartsWith('dpapi-v1:')) { return $raw }
+ $bytes = [Convert]::FromBase64String($raw.Substring(9))
+ $plain = [Security.Cryptography.ProtectedData]::Unprotect($bytes,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+ return [Text.Encoding]::UTF8.GetString($plain)
+}
 $fromSetup = $PSCmdlet.ParameterSetName -eq 'Inno'
 if ($fromSetup) {
  . (Join-Path $PSScriptRoot 'setup-common.ps1')
@@ -25,7 +33,7 @@ if ($fromSetup) {
  $RecoveryPassword = ConvertTo-SecureString $answers.TeacherPassword -AsPlainText -Force
  $RecoveryRepeat = $RecoveryPassword.Copy()
 } else {
- $key = (Get-Content -LiteralPath $ClassroomKeyFile -Raw).Trim()
+ $key = Read-ClassroomSecret $ClassroomKeyFile
 }
 if([Convert]::FromBase64String($key).Length -ne 32){throw 'A 32-byte classroom key is required.'}
 foreach($pair in @(@('Agent','ClassroomGuard.Agent.exe'),@('StudentShell','ClassroomGuard.StudentShell.exe'),@('Ctl','cgctl.exe'))){
@@ -41,17 +49,23 @@ function Get-AdministratorSids {
  }
 }
 $adminMembers=Get-AdministratorSids
-$sids=@($StudentUsers|ForEach-Object{
- $user=Get-LocalUser -Name $_ -ErrorAction SilentlyContinue
- if ($null -eq $user -and $fromSetup) {
-  $user=New-LocalUser -Name $_ -NoPassword -AccountNeverExpires -Description 'ClassroomGuard student account'
-  if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object { $_.SID.Value -eq $user.SID.Value })) {
-   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
-  }
- }
- if ($null -eq $user) { throw "Student account does not exist: $_" }
- if(!$user.Enabled){throw "Student account disabled: $_"}
- if($adminMembers -contains $user.SID.Value){throw "Student account must not be an administrator: $_"}
+if ($fromSetup) {
+ Remove-Item (Join-Path $env:ProgramData 'ClassroomGuard-setup-error.txt') -ErrorAction SilentlyContinue
+ try { $accounts = @(Resolve-SetupStudentAccounts $answers) }
+ catch {
+  Write-SetupError $_.Exception.Message
+  throw
+ } finally { $answers.NewUserPassword = $null }
+} else {
+ $accounts = @(foreach ($name in $StudentUsers) {
+  $match = Get-LocalUser -ErrorAction Stop | Where-Object { $_.Name -eq $name }
+  if ($null -eq $match) { throw "Student account does not exist: $name" }
+  $match
+ })
+}
+$sids=@(foreach($user in $accounts){
+ if(!$user.Enabled){throw "Student account disabled: $($user.Name)"}
+ if($adminMembers -contains $user.SID.Value){throw "Student account must not be an administrator: $($user.Name)"}
  $user.SID.Value
 })
 if($sids.Count -eq 0){throw 'At least one standard student account is required.'}
@@ -74,7 +88,7 @@ if(!(Test-Path -LiteralPath $emergencyPath)){
  } finally { $plain=$null; $second=$null; $first.Dispose(); $repeat.Dispose() }
 }else{Read-EmergencyRecord $emergencyPath|Out-Null}
 $existing=Get-Service ClassroomGuardAgent -ErrorAction SilentlyContinue
-if((Test-Path (Join-Path $dataDir 'classroom.key')) -and ((Get-Content (Join-Path $dataDir 'classroom.key') -Raw).Trim() -cne $key) -and !$RotateKey){throw 'Key differs. Use -RotateKey after updating the teacher console intentionally.'}
+if((Test-Path (Join-Path $dataDir 'classroom.key')) -and ((Read-ClassroomSecret (Join-Path $dataDir 'classroom.key')) -cne $key) -and !$RotateKey){throw 'Key differs. Use -RotateKey after updating the teacher console intentionally.'}
 if($existing){Stop-Service ClassroomGuardAgent -Force;$existing.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))}
 New-Item -ItemType Directory -Force -Path $installDir,$dataDir|Out-Null
 # Secret/state directory: remove inherited AND explicit student-readable grants.
@@ -118,10 +132,11 @@ if(!(Test-Path -LiteralPath $emergencyPath)){
 Protect-Item $emergencyPath
 $recoveryDir=Join-Path $installDir 'Recovery'
 New-Item -ItemType Directory -Force -Path $recoveryDir|Out-Null
-foreach($scriptName in @('emergency-uninstall.ps1','emergency-password.ps1','uninstall.ps1')){
+foreach($scriptName in @('emergency-uninstall.ps1','emergency-password.ps1','uninstall.ps1','enroll-controller.ps1')){
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot $scriptName) -Destination $recoveryDir -Force
 }
-[IO.File]::WriteAllText((Join-Path $dataDir 'classroom.key'),$key)
+$protectedKey = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($key),$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+[IO.File]::WriteAllText((Join-Path $dataDir 'classroom.key'),'dpapi-v1:'+[Convert]::ToBase64String($protectedKey))
 # Enrollment creates a local teacher credential only for a new installation.
 # Keep the existing users and recovery password during an in-place upgrade.
 $usersFile = Join-Path $dataDir 'users.json'
@@ -166,8 +181,10 @@ Start-Sleep -Seconds 2
 & (Join-Path $installDir 'Ctl\cgctl.exe') status
 if($LASTEXITCODE -ne 0){throw 'Agent health endpoint failed. Files and recovery backups retained. Inspect the Windows event log.'}
 Write-Host "Installed. Inspect status control health before using the lab."
-Write-Host "Bootstrap credential: $dataDir\bootstrap.txt"
-Write-Host "Change it: & '$installDir\Ctl\cgctl.exe' passwd teacher"
+if (!$fromSetup -and (Test-Path -LiteralPath (Join-Path $dataDir 'bootstrap.txt'))) {
+ Write-Host "Bootstrap credential: $dataDir\bootstrap.txt"
+ Write-Host "Change it: & '$installDir\Ctl\cgctl.exe' passwd teacher"
+}
 Write-Host "Copy $dataDir\device-enrollment.json securely to the teacher PC and enroll its certificate."
 Write-Host 'Configure Telegram on each Agent if needed, then restart the service.'
 

@@ -13,7 +13,19 @@ public sealed class AgentConfig
     {
         var store=new AtomicJsonStore<AgentConfig>(AppPaths.ConfigFile,()=>throw new InvalidDataException("Invalid agent.json"),log);
         if(!File.Exists(AppPaths.ConfigFile)){var c=new AgentConfig();c.Save(log);return c;}
-        var config=store.Load();if(config.StudentUserSids is null)throw new InvalidDataException("StudentUserSids required.");return config;
+        var config=store.Load();
+        if(OperatingSystem.IsWindows() && !string.IsNullOrEmpty(config.TelegramBotToken))
+        {
+            var stored=config.TelegramBotToken;
+            config.TelegramBotToken=Security.ProtectedStorage.Reveal(stored);
+            if(stored==config.TelegramBotToken) config.Save(log);
+        }
+        if(config.StudentUserSids is null)throw new InvalidDataException("StudentUserSids required.");return config;
     }
-    public void Save(ILogger log)=>new AtomicJsonStore<AgentConfig>(AppPaths.ConfigFile,()=>new(),log).Save(this);
+    public void Save(ILogger log)
+    {
+        var copy=(AgentConfig)MemberwiseClone();
+        if (OperatingSystem.IsWindows()) copy.TelegramBotToken=Security.ProtectedStorage.Protect(TelegramBotToken,true);
+        new AtomicJsonStore<AgentConfig>(AppPaths.ConfigFile,()=>new(),log).Save(copy);
+    }
 }
