@@ -14,6 +14,7 @@ using ClassroomGuard.Core.Net;
 using ClassroomGuard.Core.Persistence;
 using ClassroomGuard.Core.Security;
 using Microsoft.Extensions.Logging.Abstractions;
+if(args is ["--linux-service-check",var phase,var work])return await LinuxServiceChecks.Run(phase,work);
 var root=Path.Combine(Path.GetTempPath(),"cg-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 var log=NullLogger.Instance;int passed=0;
 void Check(bool condition,string name){if(!condition)throw new Exception("FAIL: "+name);passed++;Console.WriteLine("PASS: "+name);}

@@ -8,11 +8,9 @@ Include the build version, OS, desktop, teacher or student role, affected operat
 
 ## Trust boundaries in this build
 
-Windows UDP discovery supplies candidates. Enrollment establishes the device TLS fingerprint. The client verifies the pin and the server uses a fresh challenge and classroom-key HMAC to check command access. This protocol identifies possession of a shared secret. Individual controller identity, agent-enforced roles and signed actor-specific auditing await Stage 1.
+Discovery is untrusted. The teacher pins the student device certificate. The student agent requires a fresh classroom challenge, protocol 2 and a signature from an explicitly enrolled controller. Enrollment is an administrative action on each student PC. See [trust and deployment boundaries](docs/THREAT-MODEL.md). Use the [safety rollout](docs/SAFETY-ROLLOUT.md) for revocation, backups and restart tests.
 
-Windows local IPC and OS-specific enforcement live in Platform.Windows and Agent.Windows. The approved audit identified local student-mode activation, pre-admission question disclosure, credential storage, process termination and recovery after controller loss as priority work. Treat these as open findings. Protect the existing classroom key, administrator access and local data during evaluation. The Windows 1.2 restriction mechanisms do not provide a verified temporary-session lease.
-
-Linux readiness windows and the agent perform no screen capture, enrollment or remote command dispatch. The proposed service unit uses a dynamic service account and a read-only system filesystem. Native installation, logout/reboot and systemd supervision need a real test system.
+The Windows application picker checks the local binary against a fixed list, its Authenticode trust and its digest. It cannot enforce a kiosk. The Windows exam browser controls its own requests. Linux does not enforce classroom restrictions. Neither platform streams desktops. A logged receipt only states what a component reported.
 
 ## Classroom data
 
